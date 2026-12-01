@@ -1,0 +1,116 @@
+{
+  "_about": "Epic BCW-74 landed no new user-visible screen (back-end read models and pure functions); this is the closest API-level suite, driving the signed-in learner's check-in and FAQ progress endpoints and reading the stored state back.",
+  "schema_version": "1.1.0",
+  "run_id": "bcw-74-checkin-faq-progress-api",
+  "config": {
+    "base_url": "http://localhost:3000",
+    "parallelism": 1,
+    "video": "fail",
+    "default_timeout_ms": 15000
+  },
+  "namespace": {
+    "run_id": "bcw-74-checkin-faq-progress-api",
+    "email": "qa+bcw-74-checkin-faq-progress-api@example.com",
+    "tag": "QA RUN bcw-74-checkin-faq-progress-api"
+  },
+  "scenarios": [
+    {
+      "name": "Daily check-in is stored and repeating it changes nothing",
+      "tags": ["progress", "api", "happy-path"],
+      "session": true,
+      "steps": [
+        {
+          "kind": "action",
+          "op": "api",
+          "intent": "signed-in learner checks in for today",
+          "method": "POST",
+          "api_path": "/api/me/checkin",
+          "status": 200,
+          "capture": { "first_streak": "$.streak.current", "first_today": "$.streak.checkedInToday" }
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "the response marks today as checked in",
+          "expected": { "kind": "capture_equals", "capture_name": "first_today", "value": "true" }
+        },
+        {
+          "kind": "action",
+          "op": "api",
+          "intent": "repeat the check-in the same day",
+          "method": "POST",
+          "api_path": "/api/me/checkin",
+          "status": 200,
+          "capture": { "second_streak": "$.streak.current" }
+        },
+        {
+          "kind": "action",
+          "op": "api",
+          "intent": "read the stored progress back",
+          "method": "GET",
+          "api_path": "/api/me/progress",
+          "status": 200,
+          "capture": { "stored_today": "$.streak.checkedInToday" }
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "the server still has today checked in",
+          "expected": { "kind": "capture_equals", "capture_name": "stored_today", "value": "true" }
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "the streak after a repeat equals the streak after the first check-in",
+          "expected": { "kind": "capture_equals", "capture_name": "second_streak", "value": "{{first_streak}}" }
+        }
+      ],
+      "teardown": []
+    },
+    {
+      "name": "Recording a FAQ item persists its sub-steps and the overview reports them",
+      "tags": ["progress", "api", "happy-path"],
+      "session": true,
+      "steps": [
+        {
+          "kind": "action",
+          "op": "api",
+          "intent": "signed-in learner records one sub-step of faq_1",
+          "method": "PUT",
+          "api_path": "/api/me/progress/faq_1",
+          "body": { "substepsDone": 1 },
+          "status": 200,
+          "capture": { "stored_item": "$.item", "stored_done": "$.substepsDone" }
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "the server echoes the item",
+          "expected": { "kind": "capture_equals", "capture_name": "stored_item", "value": "faq_1" }
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "the server stored the sub-step",
+          "expected": { "kind": "capture_equals", "capture_name": "stored_done", "value": "1" }
+        },
+        {
+          "kind": "action",
+          "op": "api",
+          "intent": "read the overview back",
+          "method": "GET",
+          "api_path": "/api/me/progress",
+          "status": 200,
+          "capture": { "overview_done": "$.items[?(@.item=='faq_1')].substepsDone" }
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "the overview reports the stored sub-step",
+          "expected": { "kind": "capture_equals", "capture_name": "overview_done", "value": "1" }
+        }
+      ],
+      "teardown": []
+    }
+  ]
+}

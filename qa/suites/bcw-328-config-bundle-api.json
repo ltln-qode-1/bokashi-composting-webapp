@@ -1,0 +1,169 @@
+{
+  "_about": "Epic BCW-21's own cards were not available when this suite was written, so it covers only what the client bundle endpoint GET /api/config/bundle (apps/api/internal/bundle) shows to a caller on its own: it refuses a request that names no usable client version with a 400 client_version_required, before any rate limit or bundle lookup. The 200, 304 and 426 paths are not asserted because they depend on the live bundle and on a per-address polling floor that the QA run does not control.",
+  "schema_version": "1.1.0",
+  "run_id": "bcw-328-config-bundle-api",
+  "config": {
+    "base_url": "http://localhost:3000",
+    "parallelism": 1,
+    "video": "fail",
+    "default_timeout_ms": 15000
+  },
+  "namespace": {
+    "run_id": "bcw-328-config-bundle-api",
+    "email": "qa+bcw-328-config-bundle-api@example.com",
+    "tag": "QA RUN bcw-328-config-bundle-api"
+  },
+  "scenarios": [
+    {
+      "name": "An anonymous caller without a client version is refused",
+      "tags": [
+        "config-bundle",
+        "api",
+        "anonymous"
+      ],
+      "session": false,
+      "steps": [
+        {
+          "kind": "action",
+          "op": "api",
+          "intent": "fetch the bundle naming no client version",
+          "method": "GET",
+          "api_path": "/api/config/bundle",
+          "status": 400,
+          "capture": {
+            "err": "$.error"
+          }
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "the refusal says a client version is required",
+          "expected": {
+            "kind": "capture_equals",
+            "capture_name": "err",
+            "value": "client_version_required"
+          }
+        }
+      ]
+    },
+    {
+      "name": "A malformed client version is refused",
+      "tags": [
+        "config-bundle",
+        "api",
+        "anonymous",
+        "validation"
+      ],
+      "session": false,
+      "steps": [
+        {
+          "kind": "action",
+          "op": "api",
+          "intent": "fetch the bundle with a non-numeric clientVersion",
+          "method": "GET",
+          "api_path": "/api/config/bundle?clientVersion=latest",
+          "status": 400,
+          "capture": {
+            "err": "$.error"
+          }
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "the refusal says a client version is required",
+          "expected": {
+            "kind": "capture_equals",
+            "capture_name": "err",
+            "value": "client_version_required"
+          }
+        },
+        {
+          "kind": "action",
+          "op": "api",
+          "intent": "fetch the bundle with a four-part clientVersion",
+          "method": "GET",
+          "api_path": "/api/config/bundle?clientVersion=1.2.3.4",
+          "status": 400,
+          "capture": {
+            "err": "$.error"
+          }
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "a four-part version is refused the same way",
+          "expected": {
+            "kind": "capture_equals",
+            "capture_name": "err",
+            "value": "client_version_required"
+          }
+        }
+      ]
+    },
+    {
+      "name": "A signed-in user without a usable client version is refused",
+      "tags": [
+        "config-bundle",
+        "api",
+        "signed-in"
+      ],
+      "session": true,
+      "steps": [
+        {
+          "kind": "action",
+          "op": "api",
+          "intent": "signed-in user fetches the bundle with an empty clientVersion",
+          "method": "GET",
+          "api_path": "/api/config/bundle?clientVersion=",
+          "status": 400,
+          "capture": {
+            "err": "$.error"
+          }
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "the refusal says a client version is required",
+          "expected": {
+            "kind": "capture_equals",
+            "capture_name": "err",
+            "value": "client_version_required"
+          }
+        }
+      ]
+    },
+    {
+      "name": "A signed-in user with a leading-zero version is refused",
+      "tags": [
+        "config-bundle",
+        "api",
+        "signed-in",
+        "validation"
+      ],
+      "session": true,
+      "steps": [
+        {
+          "kind": "action",
+          "op": "api",
+          "intent": "signed-in user fetches the bundle with clientVersion 01.0.0",
+          "method": "GET",
+          "api_path": "/api/config/bundle?clientVersion=01.0.0",
+          "status": 400,
+          "capture": {
+            "err": "$.error"
+          }
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "the refusal says a client version is required",
+          "expected": {
+            "kind": "capture_equals",
+            "capture_name": "err",
+            "value": "client_version_required"
+          }
+        }
+      ]
+    }
+  ]
+}

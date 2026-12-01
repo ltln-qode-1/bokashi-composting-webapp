@@ -33,6 +33,7 @@ import (
 	apihttp "github.com/ltln/bokashi-composting-webapp/apps/api/internal/http"
 	"github.com/ltln/bokashi-composting-webapp/apps/api/internal/ruleworker"
 	"github.com/ltln/bokashi-composting-webapp/apps/api/internal/store"
+	"github.com/ltln/bokashi-composting-webapp/apps/api/internal/funnelrollup"
 	"github.com/ltln/bokashi-composting-webapp/apps/api/internal/partitions"
 	"github.com/ltln/bokashi-composting-webapp/apps/api/internal/segmentdaily"
 	"github.com/ltln/bokashi-composting-webapp/apps/api/internal/streakclose"
@@ -94,6 +95,11 @@ func serve(ctx context.Context, cfg config.Config, log *slog.Logger) error {
 		go (&partitions.Job{
 			Pool: pool, Log: log, Interval: cfg.PartitionInterval,
 			Ahead: cfg.PartitionAheadMonths, RetentionMonths: cfg.EventRetentionMonths,
+		}).Run(ctx)
+		go (&funnelrollup.Job{
+			Pool: pool, Log: log, Definitions: funnelrollup.DefaultDefinitions(),
+			Hour: cfg.FunnelRollupHour, Minute: cfg.FunnelRollupMinute,
+			WindowDays: cfg.FunnelRollupWindowDays,
 		}).Run(ctx)
 		go (&segmentdaily.Job{
 			Pool: pool, Log: log, Hour: cfg.SegmentDailyHour, Minute: cfg.SegmentDailyMinute,

@@ -41,6 +41,14 @@ type Config struct {
 	// after its range ends; legal may change it.
 	EventRetentionMonths int // EVENT_RETENTION_MONTHS, default 13
 
+	// FunnelRollupHour and FunnelRollupMinute are the UTC start time of the
+	// daily funnel-rollup job.
+	FunnelRollupHour   int // FUNNEL_ROLLUP_HOUR_UTC, default 3
+	FunnelRollupMinute int // FUNNEL_ROLLUP_MINUTE_UTC, default 0
+	// FunnelRollupWindowDays is how many cohort days before the run day each
+	// funnel-rollup run recomputes.
+	FunnelRollupWindowDays int // FUNNEL_ROLLUP_WINDOW_DAYS, default 14
+
 	// SegmentDailyHour and SegmentDailyMinute are the UTC time of day the
 	// segment-daily job runs; it must start after the funnel rollup.
 	SegmentDailyHour   int // SEGMENT_DAILY_AT (HH:MM, UTC), default 03:30
@@ -74,6 +82,16 @@ func Load() (Config, error) {
 	}
 	c.PartitionAheadMonths = getenvInt("EVENT_STORE_PARTITION_AHEAD_MONTHS", 2, 1)
 	c.EventRetentionMonths = getenvInt("EVENT_RETENTION_MONTHS", 13, 1)
+	c.FunnelRollupHour = getenvInt("FUNNEL_ROLLUP_HOUR_UTC", 3, 0)
+	if c.FunnelRollupHour > 23 {
+		c.FunnelRollupHour = 3
+	}
+	c.FunnelRollupMinute = getenvInt("FUNNEL_ROLLUP_MINUTE_UTC", 0, 0)
+	if c.FunnelRollupMinute > 59 {
+		c.FunnelRollupMinute = 0
+	}
+	c.FunnelRollupWindowDays = getenvInt("FUNNEL_ROLLUP_WINDOW_DAYS", 14, 1)
+
 	c.SegmentDailyHour, c.SegmentDailyMinute = 3, 30
 	if v := getenv("SEGMENT_DAILY_AT", ""); v != "" {
 		t, err := time.Parse("15:04", v)

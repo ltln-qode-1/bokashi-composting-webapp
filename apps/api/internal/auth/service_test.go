@@ -68,10 +68,13 @@ func (f *fakeStore) UpsertUserByGoogleSub(_ context.Context, a store.UpsertUserB
 	if !ok {
 		id = uuid.New()
 		f.bySub[a.GoogleSub] = id
-		f.users[id] = &store.User{ID: id, GoogleSub: a.GoogleSub}
+		f.users[id] = &store.User{ID: id, GoogleSub: a.GoogleSub, Status: "active"}
 	}
 	u := f.users[id]
 	u.Email, u.Name, u.AvatarUrl = a.Email, a.Name, a.AvatarUrl
+	if u.Status == "active" {
+		u.LastLoginAt = pgtype.Timestamptz{Time: fixedNow, Valid: true}
+	}
 	return *u, nil
 }
 
@@ -92,7 +95,7 @@ func (f *fakeStore) GetSessionUser(_ context.Context, id string) (store.GetSessi
 	u := f.users[s.UserID]
 	return store.GetSessionUserRow{
 		ExpiresAt: s.ExpiresAt, UserID: u.ID, Email: u.Email,
-		Name: u.Name, AvatarUrl: u.AvatarUrl, IsAdmin: u.IsAdmin,
+		Name: u.Name, AvatarUrl: u.AvatarUrl, IsAdmin: u.IsAdmin, Status: u.Status,
 	}, nil
 }
 
@@ -306,6 +309,59 @@ func TestCallbackCreatesUserAndSession(t *testing.T) {
 	h.do(callbackReq("state=s2&code=c2", "s2", "v2"))
 	if len(h.store.users) != 1 || u.Name.String != "Lan Nguyen" {
 		t.Errorf("users = %d, name = %q", len(h.store.users), u.Name.String)
+	}
+}
+
+func TestCallbackStampsLastLogin(t *testing.T) {
+	h := newHarness(t)
+	h.provider.identity = Identity{Sub: "g-1", Email: "lan@example.com"}
+	h.do(callbackReq("state=s1&code=c", "s1", "v1"))
+	for _, u := range h.store.users {
+		if !u.LastLoginAt.Valid {
+			t.Error("last_login_at not set")
+		}
+	}
+}
+
+func TestCallbackRejectsDisabledUser(t *testing.T) {
+	h := newHarness(t)
+	h.provider.identity = Identity{Sub: "g-1", Email: "lan@example.com"}
+	h.do(callbackReq("state=s1&code=c", "s1", "v1"))
+	for _, u := range h.store.users {
+		u.Status = "disabled"
+	}
+	h.store.sessions = map[string]store.Session{}
+
+	rec := h.do(callbackReq("state=s2&code=c", "s2", "v2"))
+	if rec.Code != http.StatusUnauthorized || !strings.Contains(rec.Body.String(), `"account_disabled"`) {
+		t.Fatalf("got %d %s", rec.Code, rec.Body.String())
+	}
+	if len(h.store.sessions) != 0 || cookieFrom(rec, sessionCookie) != nil {
+		t.Error("a disabled user got a session")
+	}
+}
+
+func TestDisabledUserSessionRejected(t *testing.T) {
+	h := newHarness(t)
+	sid, uid := h.store.addSession(t, false, fixedNow.Add(time.Hour))
+	h.store.users[uid].Status = "disabled"
+
+	rec := h.do(withSID(httptest.NewRequest(http.MethodGet, "/api/me", nil), sid))
+	if rec.Code != http.StatusUnauthorized || !strings.Contains(rec.Body.String(), `"account_disabled"`) {
+		t.Fatalf("got %d %s", rec.Code, rec.Body.String())
+	}
+	if _, ok := h.store.sessions[sid]; ok {
+		t.Error("disabled user's session was kept")
+	}
+
+	// Re-enabled users log in again and work normally.
+	h.store.users[uid].Status = "active"
+	sid2, _ := randomToken()
+	_ = h.store.CreateSession(context.Background(), store.CreateSessionParams{
+		ID: sid2, UserID: uid, ExpiresAt: pgtype.Timestamptz{Time: fixedNow.Add(time.Hour), Valid: true},
+	})
+	if rec := h.do(withSID(httptest.NewRequest(http.MethodGet, "/api/me", nil), sid2)); rec.Code != http.StatusOK {
+		t.Fatalf("re-enabled = %d", rec.Code)
 	}
 }
 

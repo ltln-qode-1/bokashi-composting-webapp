@@ -524,6 +524,138 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/admin/users": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List and search users, newest first
+         * @description q is a case-insensitive substring of name or email. Pass nextCursor
+         *     back as cursor for the next page. There is no way to delete a user.
+         */
+        get: {
+            parameters: {
+                query?: {
+                    q?: string;
+                    status?: "all" | "active" | "disabled";
+                    cursor?: string;
+                    limit?: number;
+                };
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["AdminUserList"];
+                    };
+                };
+                /** @description Bad status, cursor or limit. */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                401: components["responses"]["Unauthorized"];
+                403: components["responses"]["Forbidden"];
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/admin/users/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /**
+         * Promote/demote or disable/re-enable a user
+         * @description Disabling sets status=disabled and deletes the user's sessions; they
+         *     get 401 account_disabled until re-enabled. 409 if the change would
+         *     remove the last active admin, or the admin targets themselves.
+         */
+        patch: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["AdminUserPatch"];
+                };
+            };
+            responses: {
+                /** @description The updated user (completedItems is 0 here; list for the real count). */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["AdminUser"];
+                    };
+                };
+                /** @description Empty or invalid body. */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                401: components["responses"]["Unauthorized"];
+                403: components["responses"]["Forbidden"];
+                /** @description Unknown user. */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description Would remove the last active admin, or an admin edits themselves. */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+            };
+        };
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -637,9 +769,35 @@ export interface components {
             items: components["schemas"]["LogRow"][];
             nextCursor?: string | null;
         };
+        AdminUser: {
+            /** Format: uuid */
+            id: string;
+            name: string;
+            email: string;
+            avatarUrl: string | null;
+            isAdmin: boolean;
+            status: components["schemas"]["UserStatus"];
+            /** Format: date-time */
+            createdAt: string;
+            /** Format: date-time */
+            lastLoginAt: string | null;
+            /** Format: int64 */
+            completedItems: number;
+        };
+        /** @enum {string} */
+        UserStatus: "active" | "disabled";
+        AdminUserList: {
+            items: components["schemas"]["AdminUser"][];
+            nextCursor: string | null;
+        };
+        AdminUserPatch: {
+            isAdmin?: boolean;
+            status?: components["schemas"]["UserStatus"];
+        };
     };
     responses: {
-        /** @description No valid session. */
+        /** @description No valid session, or the account was disabled by an admin (the body is
+         *     {"error":"account_disabled"}, also returned by the OAuth callback). */
         Unauthorized: {
             headers: {
                 [name: string]: unknown;

@@ -36,7 +36,9 @@ components:
         enum: [all, mobile, desktop]
   responses:
     Unauthorized:
-      description: No valid session.
+      description: >
+        No valid session, or the account was disabled by an admin (the body is
+        {"error":"account_disabled"}, also returned by the OAuth callback).
       content:
         application/json:
           schema: { $ref: "#/components/schemas/Error" }
@@ -195,6 +197,38 @@ components:
           type: array
           items: { $ref: "#/components/schemas/LogRow" }
         nextCursor: { type: [string, "null"] }
+
+    AdminUser:
+      type: object
+      required: [id, name, email, avatarUrl, isAdmin, status, createdAt, lastLoginAt, completedItems]
+      properties:
+        id: { type: string, format: uuid }
+        name: { type: string }
+        email: { type: string }
+        avatarUrl: { type: [string, "null"] }
+        isAdmin: { type: boolean }
+        status: { $ref: "#/components/schemas/UserStatus" }
+        createdAt: { type: string, format: date-time }
+        lastLoginAt: { type: [string, "null"], format: date-time }
+        completedItems: { type: integer, format: int64 }
+    UserStatus:
+      type: string
+      enum: [active, disabled]
+    AdminUserList:
+      type: object
+      required: [items, nextCursor]
+      properties:
+        items:
+          type: array
+          items: { $ref: "#/components/schemas/AdminUser" }
+        nextCursor: { type: [string, "null"] }
+    AdminUserPatch:
+      type: object
+      minProperties: 1
+      additionalProperties: false
+      properties:
+        isAdmin: { type: boolean }
+        status: { $ref: "#/components/schemas/UserStatus" }
 
 paths:
   /healthz:
@@ -405,3 +439,72 @@ paths:
               schema: { type: string }
         "401": { $ref: "#/components/responses/Unauthorized" }
         "403": { $ref: "#/components/responses/Forbidden" }
+
+  /api/admin/users:
+    get:
+      tags: [admin]
+      summary: List and search users, newest first
+      description: >
+        q is a case-insensitive substring of name or email. Pass nextCursor
+        back as cursor for the next page. There is no way to delete a user.
+      security: [{ session: [] }]
+      parameters:
+        - { name: q, in: query, schema: { type: string } }
+        - name: status
+          in: query
+          schema: { type: string, enum: [all, active, disabled] }
+        - { name: cursor, in: query, schema: { type: string } }
+        - { name: limit, in: query, schema: { type: integer, minimum: 1, maximum: 100, default: 50 } }
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/AdminUserList" }
+        "400":
+          description: Bad status, cursor or limit.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Error" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+
+  /api/admin/users/{id}:
+    patch:
+      tags: [admin]
+      summary: Promote/demote or disable/re-enable a user
+      description: >
+        Disabling sets status=disabled and deletes the user's sessions; they
+        get 401 account_disabled until re-enabled. 409 if the change would
+        remove the last active admin, or the admin targets themselves.
+      security: [{ session: [] }]
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/AdminUserPatch" }
+      responses:
+        "200":
+          description: The updated user (completedItems is 0 here; list for the real count).
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/AdminUser" }
+        "400":
+          description: Empty or invalid body.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Error" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404":
+          description: Unknown user.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Error" }
+        "409":
+          description: Would remove the last active admin, or an admin edits themselves.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Error" }

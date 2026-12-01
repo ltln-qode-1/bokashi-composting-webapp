@@ -36,6 +36,9 @@ const (
 	afterLoginPath  = "/setup/1"
 	loginPath       = "/login"
 	loginErrorParam = "error"
+
+	statusDisabled     = "disabled"
+	errAccountDisabled = "account_disabled"
 )
 
 // Store is the subset of *store.Queries the auth package uses.
@@ -118,6 +121,16 @@ func (s *service) loadSession(next http.Handler) http.Handler {
 			}
 			s.clearCookie(w, sessionCookie, "/")
 			next.ServeHTTP(w, r)
+			return
+		}
+		if row.Status == statusDisabled {
+			// Defense in depth: disabling deletes the sessions, but a row that
+			// slipped through must not authenticate.
+			if err := s.store.DeleteSession(r.Context(), c.Value); err != nil {
+				s.log.WarnContext(r.Context(), "delete disabled user session", "err", err)
+			}
+			s.clearCookie(w, sessionCookie, "/")
+			writeError(w, http.StatusUnauthorized, errAccountDisabled)
 			return
 		}
 		u := &User{
@@ -225,6 +238,11 @@ func (s *service) callback(w http.ResponseWriter, r *http.Request) {
 	if err != nil {
 		s.log.ErrorContext(ctx, "upsert user", "err", err)
 		writeError(w, http.StatusInternalServerError, "internal error")
+		return
+	}
+
+	if user.Status == statusDisabled {
+		writeError(w, http.StatusUnauthorized, errAccountDisabled)
 		return
 	}
 

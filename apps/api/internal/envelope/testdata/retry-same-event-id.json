@@ -1,0 +1,9 @@
+{
+  "schemaVersion": "1",
+  "eventId": "7c9e6679-7425-40de-944b-e07fc1f90ae7",
+  "eventName": "step_complete",
+  "featureTarget": "3D_Setup_Layer1",
+  "occurredAt": "2026-03-14T08:30:02+07:00",
+  "timezone": "Asia/Ho_Chi_Minh",
+  "sessionId": "sess_a1b2c3d4"
+}

@@ -1,0 +1,125 @@
+{
+  "_about": "Epic BCW-82 landed back-end only (event_store partitioned table, learner completions projection, recommendation event names) with no user-visible screen; this is the closest API-level suite, driving POST /api/events with the newly accepted recommendation event names and the existing tab/step events.",
+  "schema_version": "1.1.0",
+  "run_id": "bcw-82-event-ingest",
+  "config": {
+    "base_url": "http://localhost:3000",
+    "parallelism": 1,
+    "video": "fail",
+    "default_timeout_ms": 15000
+  },
+  "namespace": {
+    "run_id": "bcw-82-event-ingest",
+    "email": "qa+bcw-82-event-ingest@example.com",
+    "tag": "QA RUN bcw-82-event-ingest"
+  },
+  "scenarios": [
+    {
+      "name": "Recommendation shown and clicked events are accepted without a feature target",
+      "tags": [
+        "events",
+        "api",
+        "happy-path"
+      ],
+      "session": true,
+      "steps": [
+        {
+          "kind": "action",
+          "op": "api",
+          "intent": "send a recommendation_shown and a recommendation_clicked event",
+          "method": "POST",
+          "api_path": "/api/events",
+          "body": {
+            "events": [
+              {
+                "eventType": "recommendation_shown",
+                "sessionId": "22222222-2222-4222-8222-222222222222"
+              },
+              {
+                "eventType": "recommendation_clicked",
+                "sessionId": "22222222-2222-4222-8222-222222222222"
+              }
+            ]
+          },
+          "status": 202,
+          "capture": {
+            "accepted": "$.accepted"
+          }
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "the server stored both events",
+          "expected": {
+            "kind": "capture_equals",
+            "capture_name": "accepted",
+            "value": "2"
+          }
+        }
+      ]
+    },
+    {
+      "name": "A batch of step-complete events is accepted and a bad target rejects the whole batch",
+      "tags": [
+        "events",
+        "api",
+        "happy-path"
+      ],
+      "session": true,
+      "steps": [
+        {
+          "kind": "action",
+          "op": "api",
+          "intent": "send step_complete for layers 1 and 2",
+          "method": "POST",
+          "api_path": "/api/events",
+          "body": {
+            "events": [
+              {
+                "eventType": "step_complete",
+                "sessionId": "22222222-2222-4222-8222-222222222222",
+                "featureTarget": "3D_Setup_Layer1"
+              },
+              {
+                "eventType": "step_complete",
+                "sessionId": "22222222-2222-4222-8222-222222222222",
+                "featureTarget": "3D_Setup_Layer2"
+              }
+            ]
+          },
+          "status": 202,
+          "capture": {
+            "accepted": "$.accepted"
+          }
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "the server stored both events",
+          "expected": {
+            "kind": "capture_equals",
+            "capture_name": "accepted",
+            "value": "2"
+          }
+        },
+        {
+          "kind": "action",
+          "op": "api",
+          "intent": "a recommendation event carrying a feature target is rejected",
+          "method": "POST",
+          "api_path": "/api/events",
+          "body": {
+            "events": [
+              {
+                "eventType": "recommendation_shown",
+                "sessionId": "22222222-2222-4222-8222-222222222222",
+                "featureTarget": "FAQ_1_Smell"
+              }
+            ]
+          },
+          "status": 400
+        }
+      ]
+    }
+  ]
+}

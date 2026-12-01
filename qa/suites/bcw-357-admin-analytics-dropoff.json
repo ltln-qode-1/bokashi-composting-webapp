@@ -1,0 +1,61 @@
+{
+  "_about": "Epic BCW-47 (analytics-segments: Admin API). Existing suites cover the funnel and segments routes; none calls GET /api/admin/analytics/dropoff, so this checks its invalid_param refusal and its echo of a well-formed window with no rollup rows.",
+  "schema_version": "1.1.0",
+  "run_id": "bcw-357-admin-analytics-dropoff",
+  "config": {
+    "base_url": "http://localhost:3000",
+    "parallelism": 1,
+    "video": "fail",
+    "default_timeout_ms": 15000
+  },
+  "namespace": {
+    "run_id": "bcw-357-admin-analytics-dropoff",
+    "email": "qa+bcw-357-admin-analytics-dropoff@example.com",
+    "tag": "QA RUN bcw-357-admin-analytics-dropoff"
+  },
+  "scenarios": [
+    {
+      "name": "Admin drop-off route refuses a missing tutorial and answers an empty window",
+      "tags": ["analytics", "admin", "api", "happy-path"],
+      "session": true,
+      "steps": [
+        {
+          "kind": "action",
+          "op": "api",
+          "intent": "ask for drop-off without a tutorialId",
+          "method": "GET",
+          "api_path": "/api/admin/analytics/dropoff?from=2000-01-01&to=2000-01-31",
+          "status": 400,
+          "capture": { "err": "$.error" }
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "the server names the error invalid_param",
+          "expected": { "kind": "capture_equals", "capture_name": "err", "value": "invalid_param" }
+        },
+        {
+          "kind": "action",
+          "op": "api",
+          "intent": "ask for drop-off of a window with no rollup rows",
+          "method": "GET",
+          "api_path": "/api/admin/analytics/dropoff?tutorialId=bokashi-setup&from=2000-01-01&to=2000-01-31",
+          "status": 200,
+          "capture": { "tutorial": "$.tutorialId", "from": "$.from" }
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "the response echoes the requested tutorial",
+          "expected": { "kind": "capture_equals", "capture_name": "tutorial", "value": "bokashi-setup" }
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "the response echoes the requested start date",
+          "expected": { "kind": "capture_equals", "capture_name": "from", "value": "2000-01-01" }
+        }
+      ]
+    }
+  ]
+}

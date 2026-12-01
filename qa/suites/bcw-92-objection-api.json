@@ -1,0 +1,156 @@
+{
+  "_about": "Epic BCW-92 landed API-only marketing objection routes (POST and DELETE /api/me/objections) with no user-visible screen; this API-level suite checks the stored objection row after each call.",
+  "schema_version": "1.1.0",
+  "run_id": "bcw-92-objection-api",
+  "config": {
+    "base_url": "http://localhost:3000",
+    "parallelism": 1,
+    "video": "fail",
+    "default_timeout_ms": 15000
+  },
+  "namespace": {
+    "run_id": "bcw-92-objection-api",
+    "email": "qa+bcw-92-objection-api@example.com",
+    "tag": "QA RUN bcw-92-objection-api"
+  },
+  "scenarios": [
+    {
+      "name": "Objecting to marketing records the objection",
+      "tags": [
+        "consent",
+        "objection",
+        "api",
+        "happy-path"
+      ],
+      "session": true,
+      "steps": [
+        {
+          "kind": "action",
+          "op": "api",
+          "intent": "object to marketing",
+          "method": "POST",
+          "api_path": "/api/me/objections",
+          "body": {
+            "source": "api"
+          },
+          "capture": {
+            "created": "$.created"
+          }
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "the objection was newly created",
+          "expected": {
+            "kind": "capture_equals",
+            "capture_name": "created",
+            "value": "true"
+          }
+        },
+        {
+          "kind": "action",
+          "op": "shell",
+          "intent": "read the stored objection",
+          "script": "check_objection.sh",
+          "capture": {
+            "stored": "$.objected"
+          }
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "an objection row is stored",
+          "expected": {
+            "kind": "capture_equals",
+            "capture_name": "stored",
+            "value": "yes"
+          }
+        },
+        {
+          "kind": "action",
+          "op": "api",
+          "intent": "repeat the objection",
+          "method": "POST",
+          "api_path": "/api/me/objections",
+          "body": {
+            "source": "api"
+          },
+          "capture": {
+            "again": "$.created"
+          }
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "the repeat changed nothing",
+          "expected": {
+            "kind": "capture_equals",
+            "capture_name": "again",
+            "value": "false"
+          }
+        }
+      ]
+    },
+    {
+      "name": "Withdrawing the objection removes it",
+      "tags": [
+        "consent",
+        "objection",
+        "api",
+        "happy-path"
+      ],
+      "session": true,
+      "steps": [
+        {
+          "kind": "action",
+          "op": "api",
+          "intent": "object to marketing",
+          "method": "POST",
+          "api_path": "/api/me/objections",
+          "body": {
+            "source": "api"
+          }
+        },
+        {
+          "kind": "action",
+          "op": "api",
+          "intent": "withdraw the objection",
+          "method": "DELETE",
+          "api_path": "/api/me/objections",
+          "capture": {
+            "lifted": "$.lifted"
+          }
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "the objection was lifted",
+          "expected": {
+            "kind": "capture_equals",
+            "capture_name": "lifted",
+            "value": "true"
+          }
+        },
+        {
+          "kind": "action",
+          "op": "shell",
+          "intent": "read the stored objection",
+          "script": "check_objection.sh",
+          "capture": {
+            "stored": "$.objected"
+          }
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "no objection row remains",
+          "expected": {
+            "kind": "capture_equals",
+            "capture_name": "stored",
+            "value": "no"
+          }
+        }
+      ]
+    }
+  ]
+}

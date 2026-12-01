@@ -1,0 +1,58 @@
+# Fleet run/QA stack: builds the existing Dockerfiles and serves the web app on $PORT.
+# The database is the workspace's own (DATABASE_URL / PG* service variables), so there is no db service.
+# Variables listed without a value are passed through from the environment.
+name: bokashi-fleet
+
+x-app-env: &app-env
+  DATABASE_URL:
+  PGHOST:
+  PGPORT:
+  PGUSER:
+  PGPASSWORD:
+  PGDATABASE:
+  GOOGLE_CLIENT_ID:
+  GOOGLE_CLIENT_SECRET:
+  OAUTH_REDIRECT_URL:
+  SESSION_SECRET:
+  USER_HASH_SECRET:
+  APP_ORIGIN:
+  LOG_LEVEL:
+
+services:
+  migrate:
+    # goose migrations (0001..0003) are embedded in the API binary; the image is distroless, so
+    # they run as a one-shot service that the api waits on.
+    build:
+      context: .
+      dockerfile: apps/api/Dockerfile
+    command: ["migrate"]
+    environment:
+      <<: *app-env
+    restart: "no"
+
+  api:
+    build:
+      context: .
+      dockerfile: apps/api/Dockerfile
+    command: ["serve"]
+    environment:
+      <<: *app-env
+      PORT: "8080"
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+    restart: unless-stopped
+
+  web:
+    build:
+      context: .
+      dockerfile: apps/web/Dockerfile
+    environment:
+      PORT:
+      HOSTNAME: 0.0.0.0
+      API_INTERNAL_URL: http://api:8080
+    depends_on:
+      - api
+    ports:
+      - "${PORT}:${PORT}"
+    restart: unless-stopped

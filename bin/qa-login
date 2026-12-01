@@ -29,7 +29,7 @@ SESSION_NAME=sid
 # when the app runs in a container (compose.yaml), run the mint inside it, e.g.
 #   docker compose exec -T app node dist/qa-mint.js "$QA_LOGIN_EMAIL"
 mint_session() {
-  docker compose -f deploy/compose.yml exec -T api /api qa-mint "$QA_LOGIN_EMAIL"
+  docker compose exec -T api /api qa-mint "$QA_LOGIN_EMAIL"
 }
 # <<< mint_session
 

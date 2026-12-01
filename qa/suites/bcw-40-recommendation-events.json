@@ -1,0 +1,92 @@
+{
+  "_about": "Epic BCW-40 landed the recommendation event names and the learner_completions projection, with no user-visible screen yet; this is the closest API-level suite: recommendation events are accepted by the events API, and a completed step is stored and read back from the per-account progress API.",
+  "schema_version": "1.1.0",
+  "run_id": "bcw-40-recommendation-events",
+  "config": {
+    "base_url": "http://localhost:3000",
+    "parallelism": 1,
+    "video": "fail",
+    "default_timeout_ms": 15000
+  },
+  "namespace": {
+    "run_id": "bcw-40-recommendation-events",
+    "email": "qa+bcw-40-recommendation-events@example.com",
+    "tag": "QA RUN bcw-40-recommendation-events"
+  },
+  "scenarios": [
+    {
+      "name": "Recommendation shown and clicked events are accepted without a feature target",
+      "tags": ["events", "api", "happy-path"],
+      "session": true,
+      "steps": [
+        {
+          "kind": "action",
+          "op": "api",
+          "intent": "signed-in user sends a recommendation_shown and a recommendation_clicked event",
+          "method": "POST",
+          "api_path": "/api/events",
+          "body": {
+            "events": [
+              { "eventType": "recommendation_shown", "sessionId": "22222222-2222-4222-8222-222222222222" },
+              { "eventType": "recommendation_clicked", "sessionId": "22222222-2222-4222-8222-222222222222" }
+            ]
+          },
+          "status": 202,
+          "capture": { "accepted": "$.accepted" }
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "the server stored both recommendation events",
+          "expected": { "kind": "capture_equals", "capture_name": "accepted", "value": "2" }
+        }
+      ],
+      "teardown": []
+    },
+    {
+      "name": "Completing a setup step is stored and the progress overview reports it",
+      "tags": ["progress", "api", "happy-path"],
+      "session": true,
+      "steps": [
+        {
+          "kind": "action",
+          "op": "api",
+          "intent": "signed-in user records two sub-steps of setup_3",
+          "method": "PUT",
+          "api_path": "/api/me/progress/setup_3",
+          "body": { "substepsDone": 2 },
+          "status": 200,
+          "capture": { "stored_item": "$.item", "stored_done": "$.substepsDone" }
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "the server echoes the item",
+          "expected": { "kind": "capture_equals", "capture_name": "stored_item", "value": "setup_3" }
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "the server stored two sub-steps",
+          "expected": { "kind": "capture_equals", "capture_name": "stored_done", "value": "2" }
+        },
+        {
+          "kind": "action",
+          "op": "api",
+          "intent": "read the progress overview back",
+          "method": "GET",
+          "api_path": "/api/me/progress",
+          "status": 200,
+          "capture": { "overview_done": "$.items[?(@.item=='setup_3')].substepsDone" }
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "the overview reports the stored sub-steps",
+          "expected": { "kind": "capture_equals", "capture_name": "overview_done", "value": "2" }
+        }
+      ],
+      "teardown": []
+    }
+  ]
+}

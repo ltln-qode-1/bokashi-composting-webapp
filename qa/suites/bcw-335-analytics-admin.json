@@ -1,0 +1,344 @@
+{
+  "_about": "Epic BCW-62 shipped the analytics admin API (funnels, drop-off, segments, freshness) and the screens under /admin/analytics. This suite reads the API as an admin and opens the segments screen. A fresh database has no rollup rows, so API checks assert echoed parameters and shape, not counts.",
+  "schema_version": "1.1.0",
+  "run_id": "bcw-335-analytics-admin",
+  "config": {
+    "base_url": "http://localhost:3000",
+    "parallelism": 1,
+    "video": "fail",
+    "default_timeout_ms": 15000
+  },
+  "namespace": {
+    "run_id": "bcw-335-analytics-admin",
+    "email": "qa+bcw-335-analytics-admin@example.com",
+    "tag": "QA RUN bcw-335-analytics-admin"
+  },
+  "scenarios": [
+    {
+      "name": "Admin reads a tutorial funnel for a valid range",
+      "tags": [
+        "analytics",
+        "admin",
+        "api",
+        "happy-path"
+      ],
+      "session": true,
+      "setup": [
+        {
+          "kind": "action",
+          "op": "shell",
+          "intent": "make the QA user an admin",
+          "script": "seed_users.sh",
+          "args": [
+            "{{run_id}}"
+          ]
+        }
+      ],
+      "steps": [
+        {
+          "kind": "action",
+          "op": "api",
+          "intent": "admin reads the funnel of a tutorial",
+          "method": "GET",
+          "api_path": "/api/admin/analytics/funnels/bokashi-setup?from=2026-01-01&to=2026-01-31",
+          "capture": {
+            "tutorial_id": "$.tutorialId",
+            "from_day": "$.from",
+            "to_day": "$.to"
+          },
+          "status": 200
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "the response echoes the tutorial id",
+          "expected": {
+            "kind": "capture_equals",
+            "capture_name": "tutorial_id",
+            "value": "bokashi-setup"
+          }
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "the response echoes the start day",
+          "expected": {
+            "kind": "capture_equals",
+            "capture_name": "from_day",
+            "value": "2026-01-01"
+          }
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "the response echoes the end day",
+          "expected": {
+            "kind": "capture_equals",
+            "capture_name": "to_day",
+            "value": "2026-01-31"
+          }
+        }
+      ]
+    },
+    {
+      "name": "Admin sees a backwards date range rejected with invalid_range",
+      "tags": [
+        "analytics",
+        "admin",
+        "api",
+        "validation"
+      ],
+      "session": true,
+      "setup": [
+        {
+          "kind": "action",
+          "op": "shell",
+          "intent": "make the QA user an admin",
+          "script": "seed_users.sh",
+          "args": [
+            "{{run_id}}"
+          ]
+        }
+      ],
+      "steps": [
+        {
+          "kind": "action",
+          "op": "api",
+          "intent": "admin asks for a range whose start is after its end",
+          "method": "GET",
+          "api_path": "/api/admin/analytics/funnels/bokashi-setup?from=2026-02-01&to=2026-01-01",
+          "capture": {
+            "err": "$.error"
+          },
+          "status": 400
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "the API reports the documented range error code",
+          "expected": {
+            "kind": "capture_equals",
+            "capture_name": "err",
+            "value": "invalid_range"
+          }
+        },
+        {
+          "kind": "action",
+          "op": "api",
+          "intent": "admin asks for a malformed date",
+          "method": "GET",
+          "api_path": "/api/admin/analytics/funnels/bokashi-setup?from=not-a-date&to=2026-01-01",
+          "capture": {
+            "err_date": "$.error"
+          },
+          "status": 400
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "the API reports the documented date error code",
+          "expected": {
+            "kind": "capture_equals",
+            "capture_name": "err_date",
+            "value": "invalid_date"
+          }
+        }
+      ]
+    },
+    {
+      "name": "Admin reads segment counts with the documented keys",
+      "tags": [
+        "analytics",
+        "admin",
+        "api"
+      ],
+      "session": true,
+      "setup": [
+        {
+          "kind": "action",
+          "op": "shell",
+          "intent": "make the QA user an admin",
+          "script": "seed_users.sh",
+          "args": [
+            "{{run_id}}"
+          ]
+        }
+      ],
+      "steps": [
+        {
+          "kind": "action",
+          "op": "api",
+          "intent": "admin reads segment counts for a day with no data",
+          "method": "GET",
+          "api_path": "/api/admin/analytics/segments?day=2000-01-02",
+          "capture": {
+            "day": "$.day",
+            "new_count": "$.counts.new",
+            "churned_count": "$.counts.churned",
+            "dormant_count": "$.counts.dormant",
+            "tz_count": "$.dayBasisCounts.account_tz",
+            "utc_count": "$.dayBasisCounts.utc_fallback"
+          },
+          "status": 200
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "the response echoes the requested day",
+          "expected": {
+            "kind": "capture_equals",
+            "capture_name": "day",
+            "value": "2000-01-02"
+          }
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "a day with no rollup has zero new users",
+          "expected": {
+            "kind": "capture_equals",
+            "capture_name": "new_count",
+            "value": "0"
+          }
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "a day with no rollup has zero churned users",
+          "expected": {
+            "kind": "capture_equals",
+            "capture_name": "churned_count",
+            "value": "0"
+          }
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "a day with no rollup has zero dormant users",
+          "expected": {
+            "kind": "capture_equals",
+            "capture_name": "dormant_count",
+            "value": "0"
+          }
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "the account-timezone basis count is present and zero",
+          "expected": {
+            "kind": "capture_equals",
+            "capture_name": "tz_count",
+            "value": "0"
+          }
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "the UTC fallback basis count is present and zero",
+          "expected": {
+            "kind": "capture_equals",
+            "capture_name": "utc_count",
+            "value": "0"
+          }
+        }
+      ]
+    },
+    {
+      "name": "Admin opens the segments screen and sees the empty state",
+      "tags": [
+        "analytics",
+        "admin",
+        "ui"
+      ],
+      "session": true,
+      "setup": [
+        {
+          "kind": "action",
+          "op": "shell",
+          "intent": "make the QA user an admin",
+          "script": "seed_users.sh",
+          "args": [
+            "{{run_id}}"
+          ]
+        }
+      ],
+      "steps": [
+        {
+          "kind": "action",
+          "op": "navigate",
+          "intent": "open the segments screen as the admin",
+          "url": "/admin/analytics/segments"
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "precondition: we are on the segments screen, not bounced to login",
+          "expected": {
+            "kind": "url_contains",
+            "url": "/admin/analytics/segments"
+          }
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "the Vietnamese page heading is shown",
+          "expected": {
+            "kind": "visible",
+            "target": {
+              "by": "role",
+              "role": "heading",
+              "name": "Phân nhóm người dùng"
+            }
+          }
+        },
+        {
+          "kind": "action",
+          "op": "fill",
+          "intent": "pick a day that has no rollup",
+          "target": {
+            "by": "testid",
+            "name": "segments-day"
+          },
+          "value": "2000-01-02"
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "the day picker holds the chosen day",
+          "expected": {
+            "kind": "value_equals",
+            "target": {
+              "by": "testid",
+              "name": "segments-day"
+            },
+            "value": "2000-01-02"
+          }
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "the empty state for a day without data is shown",
+          "expected": {
+            "kind": "visible",
+            "target": {
+              "by": "testid",
+              "name": "segments-empty"
+            }
+          }
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "the empty-state copy invites choosing another day",
+          "expected": {
+            "kind": "visible",
+            "target": {
+              "by": "text",
+              "name": "Chưa có số liệu phân nhóm cho ngày này. Hãy chọn ngày khác hoặc chờ lần tổng hợp tiếp theo."
+            }
+          }
+        }
+      ]
+    }
+  ]
+}

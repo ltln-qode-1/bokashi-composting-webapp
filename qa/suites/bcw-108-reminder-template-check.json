@@ -1,0 +1,169 @@
+{
+  "_about": "Epic BCW-108 landed API-only surface (push template check endpoint, reminder tables, consent and envelope back end) with no user-visible screen; this is the closest API-level suite, driving POST /api/admin/reminder-templates/check as an admin.",
+  "schema_version": "1.1.0",
+  "run_id": "bcw-108-reminder-template-check",
+  "config": {
+    "base_url": "http://localhost:3000",
+    "parallelism": 1,
+    "video": "fail",
+    "default_timeout_ms": 15000
+  },
+  "namespace": {
+    "run_id": "bcw-108-reminder-template-check",
+    "email": "qa+bcw-108-reminder-template-check@example.com",
+    "tag": "QA RUN bcw-108-reminder-template-check"
+  },
+  "scenarios": [
+    {
+      "name": "A template with allowlisted placeholders passes the push check",
+      "tags": [
+        "reminders",
+        "api",
+        "happy-path"
+      ],
+      "session": true,
+      "setup": [
+        {
+          "kind": "action",
+          "op": "shell",
+          "intent": "make the QA user an admin",
+          "script": "seed_users.sh",
+          "args": [
+            "{{run_id}}"
+          ],
+          "capture": {
+            "target_id": "$.target_id"
+          }
+        },
+        {
+          "kind": "action",
+          "op": "shell",
+          "intent": "build this run's template payloads",
+          "script": "template_payloads.sh",
+          "args": [
+            "{{run_id}}"
+          ],
+          "capture": {
+            "good_payload": "$.good",
+            "bad_payload": "$.bad"
+          }
+        }
+      ],
+      "steps": [
+        {
+          "kind": "action",
+          "op": "api",
+          "intent": "admin checks a lock-screen safe template",
+          "method": "POST",
+          "api_path": "/api/admin/reminder-templates/check",
+          "capture": {
+            "is_valid": "$.valid",
+            "violation_count": "$.violations.length"
+          },
+          "body_capture": "good_payload"
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "the template is valid",
+          "expected": {
+            "kind": "capture_equals",
+            "capture_name": "is_valid",
+            "value": "true"
+          }
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "no violations are listed",
+          "expected": {
+            "kind": "capture_equals",
+            "capture_name": "violation_count",
+            "value": "0"
+          }
+        }
+      ]
+    },
+    {
+      "name": "A template with a non-allowlisted placeholder is rejected with the offending name",
+      "tags": [
+        "reminders",
+        "api",
+        "happy-path"
+      ],
+      "session": true,
+      "setup": [
+        {
+          "kind": "action",
+          "op": "shell",
+          "intent": "make the QA user an admin",
+          "script": "seed_users.sh",
+          "args": [
+            "{{run_id}}"
+          ],
+          "capture": {
+            "target_id": "$.target_id"
+          }
+        },
+        {
+          "kind": "action",
+          "op": "shell",
+          "intent": "build this run's template payloads",
+          "script": "template_payloads.sh",
+          "args": [
+            "{{run_id}}"
+          ],
+          "capture": {
+            "good_payload": "$.good",
+            "bad_payload": "$.bad"
+          }
+        }
+      ],
+      "steps": [
+        {
+          "kind": "action",
+          "op": "api",
+          "intent": "admin checks a template leaking the email",
+          "method": "POST",
+          "api_path": "/api/admin/reminder-templates/check",
+          "capture": {
+            "is_valid": "$.valid",
+            "violation_code": "$.violations[0].code",
+            "violation_detail": "$.violations[0].detail"
+          },
+          "body_capture": "bad_payload"
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "the template is flagged invalid",
+          "expected": {
+            "kind": "capture_equals",
+            "capture_name": "is_valid",
+            "value": "false"
+          }
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "the violation is a non-allowlisted placeholder",
+          "expected": {
+            "kind": "capture_equals",
+            "capture_name": "violation_code",
+            "value": "non_allowlisted_placeholder"
+          }
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "the violation names the placeholder",
+          "expected": {
+            "kind": "capture_equals",
+            "capture_name": "violation_detail",
+            "value": "email"
+          }
+        }
+      ]
+    }
+  ]
+}

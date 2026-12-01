@@ -84,3 +84,23 @@ type WebAccessLog struct {
 	DeviceType    string             `json:"device_type"`
 	DeviceInfo    pgtype.Text        `json:"device_info"`
 }
+
+type UserBadge struct {
+	UserID   uuid.UUID          `json:"user_id"`
+	Badge    string             `json:"badge"`
+	EarnedAt pgtype.Timestamptz `json:"earned_at"`
+}
+
+type UserCheckin struct {
+	UserID    uuid.UUID          `json:"user_id"`
+	Day       pgtype.Date        `json:"day"`
+	CreatedAt pgtype.Timestamptz `json:"created_at"`
+}
+
+type UserProgress struct {
+	UserID       uuid.UUID          `json:"user_id"`
+	Item         string             `json:"item"`
+	SubstepsDone int32              `json:"substeps_done"`
+	CompletedAt  pgtype.Timestamptz `json:"completed_at"`
+	UpdatedAt    pgtype.Timestamptz `json:"updated_at"`
+}

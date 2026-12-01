@@ -51,6 +51,41 @@ components:
       required: [error]
       properties:
         error: { type: string }
+    ProgressItemId:
+      type: string
+      enum: [setup_1, setup_2, setup_3, faq_1, faq_2, faq_3, faq_4, faq_5]
+    BadgeId:
+      type: string
+      enum: [bin_ready, week_streak, faq_explorer, first_checkin]
+    ItemProgress:
+      type: object
+      required: [item, substepsDone, completed]
+      properties:
+        item: { $ref: "#/components/schemas/ProgressItemId" }
+        substepsDone: { type: integer }
+        completed: { type: boolean }
+    ProgressOverview:
+      type: object
+      required: [items, streak, badges]
+      properties:
+        items:
+          type: array
+          items: { $ref: "#/components/schemas/ItemProgress" }
+        streak:
+          type: object
+          required: [current, best, checkedInToday]
+          properties:
+            current: { type: integer }
+            best: { type: integer }
+            checkedInToday: { type: boolean }
+        badges:
+          type: array
+          items:
+            type: object
+            required: [badge, earnedAt]
+            properties:
+              badge: { $ref: "#/components/schemas/BadgeId" }
+              earnedAt: { type: string, format: date-time }
     EventType:
       type: string
       enum: [page_view, switch_tab, view_3d_step, click_faq_3d]
@@ -250,6 +285,83 @@ paths:
             application/json:
               schema: { $ref: "#/components/schemas/Me" }
         "401": { $ref: "#/components/responses/Unauthorized" }
+
+  /api/me/progress:
+    get:
+      tags: [progress]
+      summary: Learning progress, check-in streak and badges of the current user
+      security: [{ session: [] }]
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ProgressOverview" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+
+  /api/me/progress/{item}:
+    put:
+      tags: [progress]
+      summary: Record sub-steps done for one item
+      description: >
+        Monotonic and idempotent: a value lower than the stored one is ignored.
+        Completing the last item of a group awards bin_ready or faq_explorer.
+      security: [{ session: [] }]
+      parameters:
+        - name: item
+          in: path
+          required: true
+          schema: { $ref: "#/components/schemas/ProgressItemId" }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [substepsDone]
+              properties:
+                substepsDone: { type: integer, minimum: 0 }
+      responses:
+        "200":
+          description: Stored progress for the item
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ItemProgress" }
+        "400":
+          description: Missing or out-of-range substepsDone.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Error" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403":
+          description: The account is disabled.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Error" }
+        "404":
+          description: Unknown item.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Error" }
+
+  /api/me/checkin:
+    post:
+      tags: [progress]
+      summary: Check in for today (Asia/Ho_Chi_Minh)
+      description: Idempotent per calendar day; a repeat call changes nothing.
+      security: [{ session: [] }]
+      responses:
+        "200":
+          description: Progress overview after the check-in
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ProgressOverview" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403":
+          description: The account is disabled.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Error" }
 
   /api/events:
     post:

@@ -53,15 +53,15 @@ func (q *Queries) InsertCheckin(ctx context.Context, arg InsertCheckinParams) (i
 }
 
 const isUserDisabled = `-- name: IsUserDisabled :one
-SELECT is_disabled FROM users WHERE id = $1
+SELECT (status = 'disabled')::bool AS disabled FROM users WHERE id = $1
 `
 
 // Disabled users keep read access but cannot write progress or check in.
 func (q *Queries) IsUserDisabled(ctx context.Context, id uuid.UUID) (bool, error) {
 	row := q.db.QueryRow(ctx, isUserDisabled, id)
-	var is_disabled bool
-	err := row.Scan(&is_disabled)
-	return is_disabled, err
+	var disabled bool
+	err := row.Scan(&disabled)
+	return disabled, err
 }
 
 const listBadges = `-- name: ListBadges :many
@@ -159,8 +159,7 @@ INSERT INTO user_progress (user_id, item, substeps_done, completed_at)
 VALUES ($1, $2, $3, CASE WHEN $4::bool THEN now() END)
 ON CONFLICT (user_id, item) DO UPDATE
 SET substeps_done = GREATEST(user_progress.substeps_done, EXCLUDED.substeps_done),
-    completed_at  = COALESCE(user_progress.completed_at, EXCLUDED.completed_at),
-    updated_at    = now()
+    completed_at  = COALESCE(user_progress.completed_at, EXCLUDED.completed_at)
 RETURNING item, substeps_done, completed_at
 `
 

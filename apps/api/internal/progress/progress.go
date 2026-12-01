@@ -3,7 +3,7 @@
 // POST /api/me/checkin).
 //
 // It codes against the user_progress, user_checkins and user_badges tables and
-// users.is_disabled; the migration that creates them is owned by the user
+// users.status; the migration that creates them is owned by the user
 // management work, not by this package.
 package progress
 

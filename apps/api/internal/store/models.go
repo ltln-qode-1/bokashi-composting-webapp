@@ -92,9 +92,8 @@ type UserBadge struct {
 }
 
 type UserCheckin struct {
-	UserID    uuid.UUID          `json:"user_id"`
-	Day       pgtype.Date        `json:"day"`
-	CreatedAt pgtype.Timestamptz `json:"created_at"`
+	UserID uuid.UUID   `json:"user_id"`
+	Day    pgtype.Date `json:"day"`
 }
 
 type UserProgress struct {
@@ -102,5 +101,4 @@ type UserProgress struct {
 	Item         string             `json:"item"`
 	SubstepsDone int32              `json:"substeps_done"`
 	CompletedAt  pgtype.Timestamptz `json:"completed_at"`
-	UpdatedAt    pgtype.Timestamptz `json:"updated_at"`
 }

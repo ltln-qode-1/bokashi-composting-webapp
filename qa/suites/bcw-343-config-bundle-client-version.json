@@ -1,0 +1,45 @@
+{
+  "_about": "Epic BCW-77 delivers the learner config bundle at GET /api/config/bundle (ETag, 304, 426 minClientVersion). The 200/304/426 paths need a live config_versions row and the ETag is a response header the runner cannot capture, and QA_SEED_CMD seeds no bundle, so this is the thinnest honest scenario on the observable surface: the client version is taken from the X-Client-Version header before the clientVersion query, and a bad header is refused even when the query is valid.",
+  "schema_version": "1.1.0",
+  "run_id": "bcw-343-config-bundle-client-version",
+  "config": {
+    "base_url": "http://localhost:3000",
+    "parallelism": 1,
+    "video": "fail",
+    "default_timeout_ms": 15000
+  },
+  "namespace": {
+    "run_id": "bcw-343-config-bundle-client-version",
+    "email": "qa+bcw-343-config-bundle-client-version@example.com",
+    "tag": "QA RUN bcw-343-config-bundle-client-version"
+  },
+  "scenarios": [
+    {
+      "name": "A bad X-Client-Version header wins over a valid clientVersion query",
+      "tags": ["config-bundle", "api", "validation"],
+      "session": false,
+      "steps": [
+        {
+          "kind": "action",
+          "op": "api",
+          "intent": "fetch the bundle with a malformed version header and a valid query version",
+          "method": "GET",
+          "api_path": "/api/config/bundle?clientVersion=1.0.0",
+          "headers": { "X-Client-Version": "latest" },
+          "status": 400,
+          "capture": { "err": "$.error" }
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "the header is the version the server judged, so it is refused",
+          "expected": {
+            "kind": "capture_equals",
+            "capture_name": "err",
+            "value": "client_version_required"
+          }
+        }
+      ]
+    }
+  ]
+}

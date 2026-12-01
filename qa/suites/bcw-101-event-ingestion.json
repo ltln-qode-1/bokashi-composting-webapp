@@ -48,6 +48,9 @@
             "code": "$.results[0].code",
             "item_status": "$.results[0].status",
             "idx": "$.results[0].index"
+          },
+          "headers": {
+            "Origin": "{{secret:QA_BASE_URL}}"
           }
         },
         {
@@ -127,6 +130,9 @@
             "second": "$.results[1].code",
             "second_status": "$.results[1].status",
             "second_idx": "$.results[1].index"
+          },
+          "headers": {
+            "Origin": "{{secret:QA_BASE_URL}}"
           }
         },
         {
@@ -192,6 +198,9 @@
           "status": 400,
           "capture": {
             "err": "$.error"
+          },
+          "headers": {
+            "Origin": "{{secret:QA_BASE_URL}}"
           }
         }
       ]

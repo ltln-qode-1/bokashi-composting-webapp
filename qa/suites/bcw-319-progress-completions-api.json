@@ -36,6 +36,9 @@
           "capture": {
             "it": "$.item",
             "done": "$.substepsDone"
+          },
+          "headers": {
+            "Origin": "{{secret:QA_BASE_URL}}"
           }
         },
         {
@@ -104,6 +107,9 @@
           "capture": {
             "it": "$.item",
             "done": "$.substepsDone"
+          },
+          "headers": {
+            "Origin": "{{secret:QA_BASE_URL}}"
           }
         },
         {

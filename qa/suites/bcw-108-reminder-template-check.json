@@ -48,7 +48,10 @@
             "is_valid": "$.valid",
             "violation_count": "$.violations.length"
           },
-          "body_capture": "good_payload"
+          "body_capture": "good_payload",
+          "headers": {
+            "Origin": "{{secret:QA_BASE_URL}}"
+          }
         },
         {
           "kind": "assert",
@@ -107,7 +110,10 @@
             "violation_code": "$.violations[0].code",
             "violation_detail": "$.violations[0].detail"
           },
-          "body_capture": "bad_payload"
+          "body_capture": "bad_payload",
+          "headers": {
+            "Origin": "{{secret:QA_BASE_URL}}"
+          }
         },
         {
           "kind": "assert",

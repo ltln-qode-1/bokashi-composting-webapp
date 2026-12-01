@@ -52,6 +52,9 @@
             "rid": "$.ruleId",
             "en": "$.enabled",
             "cur": "$.currentVersion"
+          },
+          "headers": {
+            "Origin": "{{secret:QA_BASE_URL}}"
           }
         },
         {
@@ -98,6 +101,9 @@
           },
           "capture": {
             "ver": "$.version"
+          },
+          "headers": {
+            "Origin": "{{secret:QA_BASE_URL}}"
           }
         },
         {

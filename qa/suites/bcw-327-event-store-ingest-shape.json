@@ -45,6 +45,9 @@
           "status": 401,
           "capture": {
             "err": "$.error"
+          },
+          "headers": {
+            "Origin": "{{secret:QA_BASE_URL}}"
           }
         },
         {
@@ -182,6 +185,9 @@
           "status": 413,
           "capture": {
             "err": "$.error"
+          },
+          "headers": {
+            "Origin": "{{secret:QA_BASE_URL}}"
           }
         },
         {
@@ -229,6 +235,9 @@
             "code": "$.results[0].code",
             "st": "$.results[0].status",
             "field": "$.results[0].fields[0]"
+          },
+          "headers": {
+            "Origin": "{{secret:QA_BASE_URL}}"
           }
         },
         {

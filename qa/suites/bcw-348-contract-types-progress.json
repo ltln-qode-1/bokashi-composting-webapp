@@ -35,6 +35,9 @@
           "capture": {
             "stored_item": "$.item",
             "stored_done": "$.substepsDone"
+          },
+          "headers": {
+            "Origin": "{{secret:QA_BASE_URL}}"
           }
         },
         {

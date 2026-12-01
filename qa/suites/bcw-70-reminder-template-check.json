@@ -37,6 +37,9 @@
           "capture": {
             "valid": "$.valid",
             "violation_count": "$.violations.length"
+          },
+          "headers": {
+            "Origin": "{{secret:QA_BASE_URL}}"
           }
         },
         {
@@ -75,6 +78,9 @@
             "valid": "$.valid",
             "first_code": "$.violations[0].code",
             "first_field": "$.violations[0].field"
+          },
+          "headers": {
+            "Origin": "{{secret:QA_BASE_URL}}"
           }
         },
         {

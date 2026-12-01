@@ -54,6 +54,9 @@
             "kind": "$.kind",
             "draft": "$.draftVersion",
             "current": "$.currentVersion"
+          },
+          "headers": {
+            "Origin": "{{secret:QA_BASE_URL}}"
           }
         },
         {
@@ -113,6 +116,9 @@
           },
           "capture": {
             "edited_min": "$.versions[0].body.condition.min"
+          },
+          "headers": {
+            "Origin": "{{secret:QA_BASE_URL}}"
           }
         },
         {
@@ -134,6 +140,9 @@
           "capture": {
             "pub_current": "$.currentVersion",
             "pub_draft": "$.draftVersion"
+          },
+          "headers": {
+            "Origin": "{{secret:QA_BASE_URL}}"
           }
         },
         {
@@ -192,7 +201,10 @@
           "op": "api",
           "intent": "admin removes the QA rule",
           "method": "DELETE",
-          "api_path": "/api/admin/gamification/rules/{{rule_id}}"
+          "api_path": "/api/admin/gamification/rules/{{rule_id}}",
+          "headers": {
+            "Origin": "{{secret:QA_BASE_URL}}"
+          }
         }
       ]
     },
@@ -234,7 +246,10 @@
           "capture": {
             "err": "$.error"
           },
-          "status": 422
+          "status": 422,
+          "headers": {
+            "Origin": "{{secret:QA_BASE_URL}}"
+          }
         },
         {
           "kind": "assert",

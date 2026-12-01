@@ -172,6 +172,9 @@
           "api_path": "/api/me/progress/cans",
           "body": {
             "done": true
+          },
+          "headers": {
+            "Origin": "{{secret:QA_BASE_URL}}"
           }
         },
         {
@@ -227,6 +230,9 @@
           "api_path": "/api/me/checkin",
           "capture": {
             "streak_first": "$.streak"
+          },
+          "headers": {
+            "Origin": "{{secret:QA_BASE_URL}}"
           }
         },
         {
@@ -237,6 +243,9 @@
           "api_path": "/api/me/checkin",
           "capture": {
             "streak_second": "$.streak"
+          },
+          "headers": {
+            "Origin": "{{secret:QA_BASE_URL}}"
           }
         },
         {

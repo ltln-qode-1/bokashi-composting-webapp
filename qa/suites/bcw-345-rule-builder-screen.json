@@ -182,7 +182,10 @@
           "op": "api",
           "intent": "admin removes the QA rule",
           "method": "DELETE",
-          "api_path": "/api/admin/gamification/rules/{{saved_id}}"
+          "api_path": "/api/admin/gamification/rules/{{saved_id}}",
+          "headers": {
+            "Origin": "{{secret:QA_BASE_URL}}"
+          }
         }
       ],
       "_note": "The session user must be an admin; that is part of the QA seed, not this suite."

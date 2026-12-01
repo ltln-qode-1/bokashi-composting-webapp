@@ -1,5 +1,5 @@
 {
-  "_about": "Epic BCW-92 landed API-only marketing objection routes (POST and DELETE /api/me/objections) with no user-visible screen; this API-level suite checks the stored objection row after each call.",
+  "_about": "Epic BCW-92 landed API-only marketing objection routes (POST and DELETE /api/me/objections) with no user-visible screen; this API-level suite checks persistence through the repeat-POST and re-POST responses, as no read endpoint exists.",
   "schema_version": "1.1.0",
   "run_id": "bcw-92-objection-api",
   "config": {
@@ -35,6 +35,9 @@
           },
           "capture": {
             "created": "$.created"
+          },
+          "headers": {
+            "Origin": "{{secret:QA_BASE_URL}}"
           }
         },
         {
@@ -49,27 +52,8 @@
         },
         {
           "kind": "action",
-          "op": "shell",
-          "intent": "read the stored objection",
-          "script": "check_objection.sh",
-          "capture": {
-            "stored": "$.objected"
-          }
-        },
-        {
-          "kind": "assert",
-          "op": "assert",
-          "intent": "an objection row is stored",
-          "expected": {
-            "kind": "capture_equals",
-            "capture_name": "stored",
-            "value": "yes"
-          }
-        },
-        {
-          "kind": "action",
           "op": "api",
-          "intent": "repeat the objection",
+          "intent": "repeat the objection (proves the first one is stored)",
           "method": "POST",
           "api_path": "/api/me/objections",
           "body": {
@@ -77,6 +61,9 @@
           },
           "capture": {
             "again": "$.created"
+          },
+          "headers": {
+            "Origin": "{{secret:QA_BASE_URL}}"
           }
         },
         {
@@ -109,6 +96,9 @@
           "api_path": "/api/me/objections",
           "body": {
             "source": "api"
+          },
+          "headers": {
+            "Origin": "{{secret:QA_BASE_URL}}"
           }
         },
         {
@@ -119,6 +109,9 @@
           "api_path": "/api/me/objections",
           "capture": {
             "lifted": "$.lifted"
+          },
+          "headers": {
+            "Origin": "{{secret:QA_BASE_URL}}"
           }
         },
         {
@@ -133,21 +126,28 @@
         },
         {
           "kind": "action",
-          "op": "shell",
-          "intent": "read the stored objection",
-          "script": "check_objection.sh",
+          "op": "api",
+          "intent": "object again after withdrawing",
+          "method": "POST",
+          "api_path": "/api/me/objections",
           "capture": {
-            "stored": "$.objected"
+            "created_again": "$.created"
+          },
+          "body": {
+            "source": "api"
+          },
+          "headers": {
+            "Origin": "{{secret:QA_BASE_URL}}"
           }
         },
         {
           "kind": "assert",
           "op": "assert",
-          "intent": "no objection row remains",
+          "intent": "the objection was gone, so this one is newly created",
           "expected": {
             "kind": "capture_equals",
-            "capture_name": "stored",
-            "value": "no"
+            "capture_name": "created_again",
+            "value": "true"
           }
         }
       ]

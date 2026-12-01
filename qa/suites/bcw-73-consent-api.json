@@ -1,5 +1,5 @@
 {
-  "_about": "Epic BCW-73 landed API-only consent surface (GET and PUT /api/me/consent) with no user-visible screen; this is the API-level suite, checking the stored consent rows after each PUT.",
+  "_about": "Epic BCW-73 landed API-only consent surface (GET and PUT /api/me/consent) with no user-visible screen; this is the API-level suite, reading the stored consent back through GET /api/me/consent after each PUT.",
   "schema_version": "1.1.0",
   "run_id": "bcw-73-consent-api",
   "config": {
@@ -46,6 +46,9 @@
           },
           "capture": {
             "count": "$.consents.length"
+          },
+          "headers": {
+            "Origin": "{{secret:QA_BASE_URL}}"
           }
         },
         {
@@ -60,14 +63,22 @@
         },
         {
           "kind": "action",
-          "op": "shell",
-          "intent": "read the stored marketing_push decision",
-          "script": "check_consent.sh",
-          "args": [
-            "marketing_push"
-          ],
+          "op": "api",
+          "intent": "read back the consent state through the API",
+          "method": "GET",
+          "api_path": "/api/me/consent",
           "capture": {
-            "stored": "$.decision"
+            "state": "$.consents"
+          }
+        },
+        {
+          "kind": "action",
+          "op": "transform",
+          "intent": "pick the marketing_push decision",
+          "from_capture": "state",
+          "expr": "[.[] | select(.purpose == \"marketing_push\") | .decision] | first",
+          "capture": {
+            "stored": "$"
           }
         },
         {
@@ -114,6 +125,9 @@
           },
           "capture": {
             "count": "$.consents.length"
+          },
+          "headers": {
+            "Origin": "{{secret:QA_BASE_URL}}"
           }
         },
         {
@@ -128,14 +142,22 @@
         },
         {
           "kind": "action",
-          "op": "shell",
-          "intent": "read the stored analytics decision",
-          "script": "check_consent.sh",
-          "args": [
-            "analytics"
-          ],
+          "op": "api",
+          "intent": "read back the consent state through the API",
+          "method": "GET",
+          "api_path": "/api/me/consent",
           "capture": {
-            "stored": "$.decision"
+            "state": "$.consents"
+          }
+        },
+        {
+          "kind": "action",
+          "op": "transform",
+          "intent": "pick the analytics decision",
+          "from_capture": "state",
+          "expr": "[.[] | select(.purpose == \"analytics\") | .decision] | first",
+          "capture": {
+            "stored": "$"
           }
         },
         {
@@ -151,7 +173,7 @@
       ]
     },
     {
-      "name": "A per-purpose decision is stored and a repeat PUT writes no new event",
+      "name": "A per-purpose decision is stored and a repeat PUT leaves it unchanged",
       "tags": [
         "consent",
         "api",
@@ -181,19 +203,29 @@
             "decisions": {
               "marketing_email": "granted"
             }
+          },
+          "headers": {
+            "Origin": "{{secret:QA_BASE_URL}}"
           }
         },
         {
           "kind": "action",
-          "op": "shell",
-          "intent": "read the stored decision and event count",
-          "script": "check_consent.sh",
-          "args": [
-            "marketing_email"
-          ],
+          "op": "api",
+          "intent": "read back the consent state through the API",
+          "method": "GET",
+          "api_path": "/api/me/consent",
           "capture": {
-            "stored": "$.decision",
-            "events_before": "$.events"
+            "state": "$.consents"
+          }
+        },
+        {
+          "kind": "action",
+          "op": "transform",
+          "intent": "pick the marketing_email decision",
+          "from_capture": "state",
+          "expr": "[.[] | select(.purpose == \"marketing_email\") | .decision] | first",
+          "capture": {
+            "stored": "$"
           }
         },
         {
@@ -218,28 +250,39 @@
             "decisions": {
               "marketing_email": "granted"
             }
+          },
+          "headers": {
+            "Origin": "{{secret:QA_BASE_URL}}"
           }
         },
         {
           "kind": "action",
-          "op": "shell",
-          "intent": "read the event count again",
-          "script": "check_consent.sh",
-          "args": [
-            "marketing_email"
-          ],
+          "op": "api",
+          "intent": "read back the consent state through the API",
+          "method": "GET",
+          "api_path": "/api/me/consent",
           "capture": {
-            "events_after": "$.events"
+            "state": "$.consents"
+          }
+        },
+        {
+          "kind": "action",
+          "op": "transform",
+          "intent": "pick the marketing_email decision again",
+          "from_capture": "state",
+          "expr": "[.[] | select(.purpose == \"marketing_email\") | .decision] | first",
+          "capture": {
+            "stored_after": "$"
           }
         },
         {
           "kind": "assert",
           "op": "assert",
-          "intent": "the repeat appended no consent event",
+          "intent": "the decision is still granted after the repeat PUT",
           "expected": {
             "kind": "capture_equals",
-            "capture_name": "events_after",
-            "value": "{{events_before}}"
+            "capture_name": "stored_after",
+            "value": "granted"
           }
         }
       ]

@@ -17,6 +17,7 @@ import (
 	"github.com/ltln/bokashi-composting-webapp/apps/api/internal/auth"
 	"github.com/ltln/bokashi-composting-webapp/apps/api/internal/consent"
 	"github.com/ltln/bokashi-composting-webapp/apps/api/internal/events"
+	"github.com/ltln/bokashi-composting-webapp/apps/api/internal/ingest"
 	"github.com/ltln/bokashi-composting-webapp/apps/api/internal/reminders"
 	"github.com/ltln/bokashi-composting-webapp/apps/api/internal/users"
 	"github.com/ltln/bokashi-composting-webapp/apps/api/internal/progress"
@@ -41,6 +42,7 @@ func NewRouter(d *app.Deps) http.Handler {
 		api.Use(auth.LoadSession(d))
 		auth.Register(api, d)
 		events.Register(api, d)
+		ingest.Register(api, d)
 		analytics.Register(api, d)
 		users.Register(api, d)
 		progress.Register(api, d)

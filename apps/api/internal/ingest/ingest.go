@@ -1,4 +1,4 @@
-package events
+package ingest
 
 import (
 	"context"
@@ -8,6 +8,8 @@ import (
 	"net/http"
 	"strings"
 	"time"
+
+	"github.com/go-chi/chi/v5"
 
 	"github.com/ltln/bokashi-composting-webapp/apps/api/internal/app"
 	"github.com/ltln/bokashi-composting-webapp/apps/api/internal/auth"
@@ -197,6 +199,10 @@ func parseItem(raw json.RawMessage) (IngestItem, []string) {
 	return IngestItem{UserID: userID, Env: env}, nil
 }
 
+func writeError(w http.ResponseWriter, status int, msg string) {
+	writeJSON(w, status, map[string]string{"error": msg})
+}
+
 func writeJSON(w http.ResponseWriter, status int, v any) {
 	w.Header().Set("Content-Type", "application/json")
 	w.WriteHeader(status)
@@ -216,4 +222,11 @@ func newIngest(d *app.Deps) *Ingest {
 		}
 	}
 	return h
+}
+
+// Register mounts POST /v1/events on r, which is the /api sub-router. The route
+// answers its own 401 ("unauthenticated") and is mounted without the rate
+// limiter: part B (BCW-239) owns the write path.
+func Register(r chi.Router, d *app.Deps) {
+	r.Post("/v1/events", newIngest(d).serve)
 }

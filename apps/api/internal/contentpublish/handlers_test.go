@@ -25,7 +25,7 @@ func (f *fakeService) Unpublish(_ context.Context, slug, id, _ string) (Result, 
 	return Result{Slug: slug, ID: id, VersionNo: 2, Status: "draft"}, f.err
 }
 
-func (f *fakeService) Approve(_ context.Context, slug, id string, no int, _ string) (Result, error) {
+func (f *fakeService) Approve(_ context.Context, slug, id string, no int, _, _ string) (Result, error) {
 	f.gotNo = no
 	return Result{Slug: slug, ID: id, VersionNo: no, Status: "approved"}, f.err
 }

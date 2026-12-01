@@ -85,7 +85,12 @@ components:
         slug: { type: string, enum: [tutorials, faqs] }
         id: { type: string }
         versionId: { type: integer }
-        status: { type: string, enum: [published, draft, approved] }
+        status: { type: string, enum: [published, draft, approved, in_review] }
+        contentHash: { type: string, description: "sha256 of the version's content, set by the review routes." }
+    ContentDraftBody:
+      type: object
+      description: The collection's content fields. A tutorial takes title, steps, tagIds and prerequisiteTutorialIds; an FAQ takes title, body, tagIds and relatedTutorialIds.
+      additionalProperties: true
     ContentScheduleRequest:
       type: object
       required: [action, at]
@@ -1524,11 +1529,12 @@ paths:
       tags: [admin]
       summary: Approve a version for publishing
       description: >
-        Records the caller's approval of one version; a publish of that version then succeeds. versionId defaults to the latest version.
+        Records the caller's approval of an in_review version against its contentHash; a publish succeeds only while that approval is open (cleared_at unset) and the hash is unchanged. versionId defaults to the latest version. 409 self_approval when the caller authored or submitted the version while the four-eyes decision is yes (CONTENT_FOUR_EYES); 409 stale_draft when If-Match names a different hash; 409 invalid_state when the version is not in review.
       security: [{ session: [] }]
       parameters:
         - { name: slug, in: path, required: true, schema: { type: string, enum: [tutorials, faqs] } }
         - { name: id, in: path, required: true, schema: { type: string } }
+        - { name: If-Match, in: header, required: false, schema: { type: string }, description: "The contentHash the caller saw; a different current hash is 409 stale_draft." }
       requestBody:
         required: false
         content:
@@ -1542,6 +1548,132 @@ paths:
               schema: { $ref: "#/components/schemas/ContentPublishResult" }
         "404":
           description: Unknown collection or document.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Error" }
+        "409":
+          description: self_approval, stale_draft or invalid_state.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Error" }
+        "422":
+          description: validation_failed.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Error" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+
+  /api/content-admin/{slug}/{id}/submit:
+    post:
+      tags: [admin]
+      summary: Submit a draft for review
+      description: >
+        Any author role. Moves a draft version to in_review and stores the sha256 contentHash of its content; the response carries it. versionId defaults to the latest version. 409 stale_draft when If-Match names a different hash; 409 invalid_state when the version is not a draft.
+      security: [{ session: [] }]
+      parameters:
+        - { name: slug, in: path, required: true, schema: { type: string, enum: [tutorials, faqs] } }
+        - { name: id, in: path, required: true, schema: { type: string } }
+        - { name: If-Match, in: header, required: false, schema: { type: string }, description: "The contentHash the caller saw; a different current hash is 409 stale_draft." }
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/ContentPublishRequest" }
+      responses:
+        "200":
+          description: The version, now in_review.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ContentPublishResult" }
+        "404":
+          description: Unknown collection or document.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Error" }
+        "409":
+          description: stale_draft or invalid_state.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Error" }
+        "422":
+          description: validation_failed.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Error" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+
+  /api/content-admin/{slug}/{id}/withdraw:
+    post:
+      tags: [admin]
+      summary: Withdraw a version from review
+      description: >
+        Any author role. Moves an in_review version back to draft and sets cleared_at on its open approvals. 409 invalid_state when the version is not in review; 409 stale_draft on a stale If-Match.
+      security: [{ session: [] }]
+      parameters:
+        - { name: slug, in: path, required: true, schema: { type: string, enum: [tutorials, faqs] } }
+        - { name: id, in: path, required: true, schema: { type: string } }
+        - { name: If-Match, in: header, required: false, schema: { type: string }, description: "The contentHash the caller saw; a different current hash is 409 stale_draft." }
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/ContentPublishRequest" }
+      responses:
+        "200":
+          description: The version, back to draft.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ContentPublishResult" }
+        "404":
+          description: Unknown collection or document.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Error" }
+        "409":
+          description: stale_draft or invalid_state.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Error" }
+        "422":
+          description: validation_failed.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Error" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+
+  /api/content-admin/{slug}/{id}/draft:
+    put:
+      tags: [admin]
+      summary: Edit a draft or in-review version in place
+      description: >
+        Any author role. Replaces the version's content; the body is the collection's content fields. The hash changes, the status becomes draft and every open approval gets cleared_at. The version is the optional versionId query parameter, defaulting to the latest. 409 stale_draft when If-Match names a different hash; 409 invalid_state when the version is published, scheduled or archived.
+      security: [{ session: [] }]
+      parameters:
+        - { name: slug, in: path, required: true, schema: { type: string, enum: [tutorials, faqs] } }
+        - { name: id, in: path, required: true, schema: { type: string } }
+        - { name: versionId, in: query, required: false, schema: { type: integer, minimum: 1 } }
+        - { name: If-Match, in: header, required: false, schema: { type: string }, description: "The contentHash the caller saw; a different current hash is 409 stale_draft." }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/ContentDraftBody" }
+      responses:
+        "200":
+          description: The version, now a draft with its new contentHash.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ContentPublishResult" }
+        "404":
+          description: Unknown collection or document.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Error" }
+        "409":
+          description: stale_draft or invalid_state.
           content:
             application/json:
               schema: { $ref: "#/components/schemas/Error" }

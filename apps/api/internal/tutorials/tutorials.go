@@ -16,6 +16,7 @@ type Status string
 
 const (
 	Draft     Status = "draft"
+	InReview  Status = "in_review"
 	Scheduled Status = "scheduled"
 	Published Status = "published"
 	Archived  Status = "archived"

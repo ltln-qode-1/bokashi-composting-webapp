@@ -49,7 +49,7 @@ func writeJSON(w http.ResponseWriter, status int, v any) {
 func (h *Handler) fail(w http.ResponseWriter, r *http.Request, err error) {
 	switch {
 	case errors.Is(err, ErrInvalid):
-		writeJSON(w, http.StatusBadRequest, map[string]string{"error": err.Error()})
+		writeJSON(w, http.StatusUnprocessableEntity, map[string]string{"error": "validation_failed", "detail": err.Error()})
 	case errors.Is(err, ErrNotFound):
 		writeJSON(w, http.StatusNotFound, map[string]string{"error": "not found"})
 	case errors.Is(err, ErrConflict):
@@ -70,12 +70,12 @@ func (h *Handler) ready(w http.ResponseWriter) bool {
 	return true
 }
 
-func readContent(w http.ResponseWriter, r *http.Request) (Content, error) {
+func readContent(w http.ResponseWriter, r *http.Request, id string) (Content, error) {
 	var c Content
 	if err := json.NewDecoder(http.MaxBytesReader(w, r.Body, 1<<20)).Decode(&c); err != nil {
 		return c, ErrInvalid
 	}
-	return Normalize(c)
+	return NormalizeFor(id, c)
 }
 
 func versionNo(r *http.Request) (int, error) {
@@ -102,7 +102,7 @@ func (h *Handler) create(w http.ResponseWriter, r *http.Request) {
 	if !h.ready(w) {
 		return
 	}
-	c, err := readContent(w, r)
+	c, err := readContent(w, r, "")
 	if err != nil {
 		h.fail(w, r, err)
 		return
@@ -136,7 +136,7 @@ func (h *Handler) newVersion(w http.ResponseWriter, r *http.Request) {
 	if !h.ready(w) {
 		return
 	}
-	c, err := readContent(w, r)
+	c, err := readContent(w, r, chi.URLParam(r, "id"))
 	if err != nil {
 		h.fail(w, r, err)
 		return

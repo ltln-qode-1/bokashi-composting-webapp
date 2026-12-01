@@ -1,6 +1,6 @@
 // Package tutorials is the tutorials content model: a tutorial has an
 // unlimited, append-only version history, and each version holds an ordered
-// steps list and a list of stable tag ids. This file is the pure part:
+// steps list, stable tag ids and prerequisite tutorial ids. This file is the pure part:
 // types and validation. Persistence is in store.go, HTTP in handlers.go.
 package tutorials
 
@@ -33,6 +33,7 @@ var (
 	ErrConflict = errors.New("tutorials: conflict")
 
 	tagIDRe  = regexp.MustCompile(`^tag_[a-z0-9_-]{1,64}$`)
+	tutIDRe  = regexp.MustCompile(`^tut_[a-z0-9_-]{1,64}$`)
 	stepIDRe = regexp.MustCompile(`^[A-Za-z0-9_-]{1,64}$`)
 )
 
@@ -46,9 +47,10 @@ type Step struct {
 
 // Content is the editable part of a version.
 type Content struct {
-	Title  string   `json:"title"`
-	Steps  []Step   `json:"steps"`
-	TagIDs []string `json:"tagIds"`
+	Title                   string   `json:"title"`
+	Steps                   []Step   `json:"steps"`
+	TagIDs                  []string `json:"tagIds"`
+	PrerequisiteTutorialIDs []string `json:"prerequisiteTutorialIds"`
 }
 
 // Version is one entry in a tutorial's history.
@@ -76,6 +78,9 @@ func Normalize(c Content) (Content, error) {
 	if c.TagIDs == nil {
 		c.TagIDs = []string{}
 	}
+	if c.PrerequisiteTutorialIDs == nil {
+		c.PrerequisiteTutorialIDs = []string{}
+	}
 	if len(c.Steps) > maxSteps {
 		return c, fmt.Errorf("%w: at most %d steps", ErrInvalid, maxSteps)
 	}
@@ -95,17 +100,53 @@ func Normalize(c Content) (Content, error) {
 	if len(c.TagIDs) > maxTags {
 		return c, fmt.Errorf("%w: at most %d tags", ErrInvalid, maxTags)
 	}
-	seenTag := make(map[string]bool, len(c.TagIDs))
-	for _, t := range c.TagIDs {
-		if !tagIDRe.MatchString(t) {
-			return c, fmt.Errorf("%w: tag id %q must look like tag_<slug>", ErrInvalid, t)
-		}
-		if seenTag[t] {
-			return c, fmt.Errorf("%w: duplicate tag id %q", ErrInvalid, t)
-		}
-		seenTag[t] = true
+	if err := ValidateIDList("tagIds", "tag", c.TagIDs); err != nil {
+		return c, err
+	}
+	if err := ValidateIDList("prerequisiteTutorialIds", "tut", c.PrerequisiteTutorialIDs); err != nil {
+		return c, err
 	}
 	return c, nil
+}
+
+// NormalizeFor is Normalize plus the checks that need the tutorial's own id:
+// a tutorial cannot list itself as a prerequisite.
+func NormalizeFor(id string, c Content) (Content, error) {
+	c, err := Normalize(c)
+	if err != nil {
+		return c, err
+	}
+	for _, p := range c.PrerequisiteTutorialIDs {
+		if p == id {
+			return c, fmt.Errorf("%w: a tutorial cannot be its own prerequisite", ErrInvalid)
+		}
+	}
+	return c, nil
+}
+
+// ValidateIDList checks a list of stable ids: each must match the stableId
+// pattern for prefix ("tag" or "tut"), and none may repeat. FAQs reuse it so
+// tagIds and relatedTutorialIds are validated the same way on both
+// collections.
+func ValidateIDList(field, prefix string, ids []string) error {
+	re := tagIDRe
+	if prefix == "tut" {
+		re = tutIDRe
+	}
+	if len(ids) > maxTags {
+		return fmt.Errorf("%w: %s has at most %d ids", ErrInvalid, field, maxTags)
+	}
+	seen := make(map[string]bool, len(ids))
+	for _, id := range ids {
+		if !re.MatchString(id) {
+			return fmt.Errorf("%w: %s id %q must look like %s_<slug>", ErrInvalid, field, id, prefix)
+		}
+		if seen[id] {
+			return fmt.Errorf("%w: duplicate id %q in %s", ErrInvalid, id, field)
+		}
+		seen[id] = true
+	}
+	return nil
 }
 
 // NextVersionNo returns the number for a new version given the existing ones.

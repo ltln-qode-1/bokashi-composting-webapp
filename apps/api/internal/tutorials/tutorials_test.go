@@ -38,6 +38,9 @@ func TestNormalizeRejects(t *testing.T) {
 		"tag no prefix":  {Title: "t", TagIDs: []string{"bokashi"}},
 		"tag uppercase":  {Title: "t", TagIDs: []string{"tag_Bokashi"}},
 		"dup tag":        {Title: "t", TagIDs: []string{"tag_a", "tag_a"}},
+		"prereq no prefix": {Title: "t", PrerequisiteTutorialIDs: []string{"tag_a"}},
+		"prereq bad slug":  {Title: "t", PrerequisiteTutorialIDs: []string{"tut_A"}},
+		"dup prereq":       {Title: "t", PrerequisiteTutorialIDs: []string{"tut_a", "tut_a"}},
 		"too many steps": {Title: "t", Steps: make([]Step, 201)},
 	}
 	for name, c := range tests {
@@ -53,5 +56,28 @@ func TestNextVersionNoNeverReuses(t *testing.T) {
 	}
 	if got := NextVersionNo([]int{1, 5, 3}); got != 6 {
 		t.Errorf("gap: %d", got)
+	}
+}
+
+func TestNormalizeForPrerequisites(t *testing.T) {
+	c, err := NormalizeFor("tut_a", Content{Title: "t", PrerequisiteTutorialIDs: []string{"tut_b"}})
+	if err != nil || len(c.PrerequisiteTutorialIDs) != 1 {
+		t.Fatalf("got %+v, %v", c, err)
+	}
+	if c, _ := Normalize(Content{Title: "t"}); c.PrerequisiteTutorialIDs == nil {
+		t.Error("prerequisiteTutorialIds should default to []")
+	}
+	_, err = NormalizeFor("tut_a", Content{Title: "t", PrerequisiteTutorialIDs: []string{"tut_b", "tut_a"}})
+	if !errors.Is(err, ErrInvalid) {
+		t.Errorf("self prerequisite: got %v, want ErrInvalid", err)
+	}
+}
+
+func TestValidateIDList(t *testing.T) {
+	if err := ValidateIDList("relatedTutorialIds", "tut", []string{"tut_a", "tut_b"}); err != nil {
+		t.Fatal(err)
+	}
+	if err := ValidateIDList("relatedTutorialIds", "tut", []string{"tag_a"}); !errors.Is(err, ErrInvalid) {
+		t.Errorf("got %v", err)
 	}
 }

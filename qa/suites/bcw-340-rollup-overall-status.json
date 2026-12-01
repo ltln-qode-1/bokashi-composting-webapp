@@ -1,0 +1,63 @@
+{
+  "_about": "Epic BCW-54 (rollup health check, apps/api/internal/rolluphealth). bcw-330-rollup-health-api and bcw-331-rollup-jobs-admin cover the anonymous, plain-user and admin shapes. This adds the relation they leave out: the overall status is the worst per-job status. Which jobs exist depends on the live database, so only that relation is asserted.",
+  "schema_version": "1.1.0",
+  "run_id": "bcw-340-rollup-overall-status",
+  "config": {
+    "base_url": "http://localhost:3000",
+    "parallelism": 1,
+    "video": "fail",
+    "default_timeout_ms": 15000
+  },
+  "namespace": {
+    "run_id": "bcw-340-rollup-overall-status",
+    "email": "qa+bcw-340-rollup-overall-status@example.com",
+    "tag": "QA RUN bcw-340-rollup-overall-status"
+  },
+  "scenarios": [
+    {
+      "name": "The overall rollup status is the worst job status",
+      "tags": [
+        "rollup-health",
+        "analytics",
+        "api",
+        "happy-path",
+        "anonymous"
+      ],
+      "session": false,
+      "steps": [
+        {
+          "kind": "action",
+          "op": "api",
+          "intent": "read the rollup health anonymously",
+          "method": "GET",
+          "api_path": "/api/health/rollups",
+          "status": 200,
+          "capture": {
+            "overall": "$.status",
+            "jobs": "$.jobs"
+          }
+        },
+        {
+          "kind": "action",
+          "op": "transform",
+          "intent": "derive the worst job status",
+          "from_capture": "jobs",
+          "expr": "if any(.[]; .status == \"failing\") then \"failing\" elif any(.[]; .status == \"stale\") then \"stale\" else \"healthy\" end",
+          "capture": {
+            "worst": "$"
+          }
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "the overall status equals the worst job status",
+          "expected": {
+            "kind": "capture_equals",
+            "capture_name": "worst",
+            "value": "{{overall}}"
+          }
+        }
+      ]
+    }
+  ]
+}

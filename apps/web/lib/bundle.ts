@@ -1,4 +1,4 @@
-import type { components } from "@bokashi/contracts/ts/openapi";
+import type { components } from "@bokashi/contracts/openapi";
 
 export type ConfigBundle = components["schemas"]["ConfigBundle"];
 

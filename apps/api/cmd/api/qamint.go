@@ -20,7 +20,8 @@ const qaEmailPrefix = "qa+"
 
 // qaMint creates (or reuses) the QA user and writes a fresh session id to out,
 // the value the app itself puts in its session cookie. It is a command-line
-// entry point, not an HTTP route, and only accepts qa+* identities.
+// entry point, not an HTTP route, and only accepts qa+* identities. The QA user
+// is made an admin so suites can drive the admin API.
 func qaMint(ctx context.Context, cfg config.Config, out io.Writer, args []string) error {
 	if len(args) != 1 {
 		return errors.New("usage: api qa-mint <qa+...@host>")
@@ -46,6 +47,9 @@ func qaMint(ctx context.Context, cfg config.Config, out io.Writer, args []string
 	})
 	if err != nil {
 		return fmt.Errorf("upsert user: %w", err)
+	}
+	if _, err := pool.Exec(ctx, "UPDATE users SET is_admin = true WHERE id = $1", user.ID); err != nil {
+		return fmt.Errorf("grant admin: %w", err)
 	}
 	sid, err := auth.NewSessionID()
 	if err != nil {

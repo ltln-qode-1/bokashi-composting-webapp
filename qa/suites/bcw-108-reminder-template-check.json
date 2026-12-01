@@ -26,18 +26,6 @@
         {
           "kind": "action",
           "op": "shell",
-          "intent": "make the QA user an admin",
-          "script": "seed_users.sh",
-          "args": [
-            "{{run_id}}"
-          ],
-          "capture": {
-            "target_id": "$.target_id"
-          }
-        },
-        {
-          "kind": "action",
-          "op": "shell",
           "intent": "build this run's template payloads",
           "script": "template_payloads.sh",
           "args": [
@@ -93,18 +81,6 @@
       ],
       "session": true,
       "setup": [
-        {
-          "kind": "action",
-          "op": "shell",
-          "intent": "make the QA user an admin",
-          "script": "seed_users.sh",
-          "args": [
-            "{{run_id}}"
-          ],
-          "capture": {
-            "target_id": "$.target_id"
-          }
-        },
         {
           "kind": "action",
           "op": "shell",

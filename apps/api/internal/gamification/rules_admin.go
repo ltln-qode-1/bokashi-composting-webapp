@@ -122,6 +122,8 @@ type RuleAdminStore interface {
 	Publish(ctx context.Context, actor string, id uuid.UUID) (RuleDetail, error)
 	Rollback(ctx context.Context, actor string, id uuid.UUID, toVersion int) (RuleDetail, error)
 	Delete(ctx context.Context, actor string, id uuid.UUID) error
+	EnqueueReplay(ctx context.Context, actor string, id uuid.UUID, in ReplayRequest) (ReplayRun, error)
+	GetReplay(ctx context.Context, id uuid.UUID) (ReplayRun, error)
 	// Audit appends one row outside any write transaction (error, denied).
 	Audit(ctx context.Context, actor, action, ruleID, outcome string, detail map[string]any) error
 }
@@ -152,6 +154,8 @@ func (h *RuleAdminHandler) Routes(r chi.Router) {
 	admin.Post("/admin/gamification/rules/{ruleId}/publish", h.publish)
 	admin.Post("/admin/gamification/rules/{ruleId}/rollback", h.rollback)
 	admin.Delete("/admin/gamification/rules/{ruleId}", h.remove)
+	admin.Post("/admin/gamification/rules/{ruleId}/replay", h.enqueueReplay)
+	admin.Get("/admin/gamification/replays/{replayRunId}", h.getReplay)
 }
 
 func (h *RuleAdminHandler) logger() *slog.Logger {
@@ -186,6 +190,8 @@ func deniedAction(r *http.Request) string {
 		return ActionPublish
 	case strings.HasSuffix(r.URL.Path, "/rollback"):
 		return ActionRollback
+	case strings.HasSuffix(r.URL.Path, "/replay"):
+		return ActionReplayEnqueue
 	}
 	return ActionCreate
 }

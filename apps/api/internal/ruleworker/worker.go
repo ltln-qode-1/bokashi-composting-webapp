@@ -90,6 +90,11 @@ func (w *Worker) Run(ctx context.Context) {
 		defer wg.Done()
 		w.runSweep(ctx)
 	}()
+	wg.Add(1)
+	go func() {
+		defer wg.Done()
+		w.RunReplays(ctx)
+	}()
 	wg.Wait()
 }
 

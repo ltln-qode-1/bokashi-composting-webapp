@@ -1984,6 +1984,150 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/admin/gamification/rules/{ruleId}/replay": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Enqueue a replay backfill of one rule version over a time range
+         * @description Reads stored events in (event time, event id) order, 1,000 per page, from empty state, with the pinned rule version, and writes awards tagged with the replay run id. The range is from inclusive, to exclusive. The version is the published one unless ruleVersion names a published or retired one. The same version and range posted again returns the existing run (200, deduplicated true); a failed run is queued again and resumes from its cursor. dry=true is refused. An audit row is written.
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    ruleId: string;
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["GamReplayRequest"];
+                };
+            };
+            responses: {
+                /** @description Queued. */
+                202: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["GamReplayRun"];
+                    };
+                };
+                /** @description The version and range already had a run; deduplicated is true. */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["GamReplayRun"];
+                    };
+                };
+                /** @description Malformed request, or from is not before to. */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                401: components["responses"]["Unauthorized"];
+                403: components["responses"]["Forbidden"];
+                /** @description rule_not_found or version_not_found. */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description version_not_replayable (a draft, or no published version). */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description DRY_RUN_NOT_IN_MVP. */
+                422: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/admin/gamification/replays/{replayRunId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Read a replay run with its live progress
+         * @description Progress is a numeric percent from the stored counters, readable while the run goes; it is 100 only when the run is done.
+         */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    replayRunId: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["GamReplayRun"];
+                    };
+                };
+                401: components["responses"]["Unauthorized"];
+                403: components["responses"]["Forbidden"];
+                /** @description replay_not_found. */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/admin/reminder-templates/check": {
         parameters: {
             query?: never;
@@ -2512,6 +2656,61 @@ export interface components {
         GamRuleRollback: {
             /** @description A published or retired version whose body is copied into a new version. */
             toVersion: number;
+        };
+        GamReplayRequest: {
+            /**
+             * Format: date-time
+             * @description Inclusive.
+             */
+            from: string;
+            /**
+             * Format: date-time
+             * @description Exclusive; after from.
+             */
+            to: string;
+            /** @description A published or retired version number; the published version when omitted. */
+            ruleVersion?: number;
+            /** @description true is refused with 422 DRY_RUN_NOT_IN_MVP. */
+            dry?: boolean;
+        };
+        GamReplayStats: {
+            /** Format: int64 */
+            total_events: number;
+            /** Format: int64 */
+            events_processed: number;
+            /** Format: int64 */
+            pages: number;
+            /** Format: int64 */
+            awards_inserted: number;
+            /** Format: int64 */
+            awards_skipped_duplicate: number;
+            /** Format: date-time */
+            cursor_occurred_at?: string;
+            /** Format: uuid */
+            cursor_event_id?: string;
+            error?: string;
+        };
+        GamReplayRun: {
+            /** Format: uuid */
+            replayRunId: string;
+            /** Format: uuid */
+            ruleId: string;
+            /** Format: uuid */
+            ruleVersionId: string;
+            /** Format: date-time */
+            from: string;
+            /** Format: date-time */
+            to: string;
+            /** @enum {string} */
+            status: "queued" | "running" | "done" | "failed";
+            /** @description Percent. */
+            progress: number;
+            stats: components["schemas"]["GamReplayStats"];
+            /** Format: date-time */
+            startedAt: string | null;
+            /** Format: date-time */
+            finishedAt: string | null;
+            deduplicated: boolean;
         };
         GamValidationDetail: {
             path: string;

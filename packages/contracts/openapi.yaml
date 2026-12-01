@@ -649,6 +649,42 @@ components:
       additionalProperties: false
       properties:
         toVersion: { type: integer, minimum: 1, description: "A published or retired version whose body is copied into a new version." }
+    GamReplayRequest:
+      type: object
+      required: [from, to]
+      additionalProperties: false
+      properties:
+        from: { type: string, format: date-time, description: Inclusive. }
+        to: { type: string, format: date-time, description: Exclusive; after from. }
+        ruleVersion: { type: integer, minimum: 1, description: "A published or retired version number; the published version when omitted." }
+        dry: { type: boolean, description: "true is refused with 422 DRY_RUN_NOT_IN_MVP." }
+    GamReplayStats:
+      type: object
+      required: [total_events, events_processed, pages, awards_inserted, awards_skipped_duplicate]
+      properties:
+        total_events: { type: integer, format: int64 }
+        events_processed: { type: integer, format: int64 }
+        pages: { type: integer, format: int64 }
+        awards_inserted: { type: integer, format: int64 }
+        awards_skipped_duplicate: { type: integer, format: int64 }
+        cursor_occurred_at: { type: string, format: date-time }
+        cursor_event_id: { type: string, format: uuid }
+        error: { type: string }
+    GamReplayRun:
+      type: object
+      required: [replayRunId, ruleId, ruleVersionId, from, to, status, progress, stats, startedAt, finishedAt, deduplicated]
+      properties:
+        replayRunId: { type: string, format: uuid }
+        ruleId: { type: string, format: uuid }
+        ruleVersionId: { type: string, format: uuid }
+        from: { type: string, format: date-time }
+        to: { type: string, format: date-time }
+        status: { type: string, enum: [queued, running, done, failed] }
+        progress: { type: number, minimum: 0, maximum: 100, description: Percent. }
+        stats: { $ref: "#/components/schemas/GamReplayStats" }
+        startedAt: { type: string, format: date-time, nullable: true }
+        finishedAt: { type: string, format: date-time, nullable: true }
+        deduplicated: { type: boolean }
     GamValidationDetail:
       type: object
       required: [path, message]
@@ -1654,6 +1690,82 @@ paths:
           content:
             application/json:
               schema: { $ref: "#/components/schemas/GamValidationError" }
+
+  /api/admin/gamification/rules/{ruleId}/replay:
+    post:
+      tags: [admin]
+      summary: Enqueue a replay backfill of one rule version over a time range
+      description: >
+        Reads stored events in (event time, event id) order, 1,000 per page, from empty state, with the
+        pinned rule version, and writes awards tagged with the replay run id. The range is from inclusive,
+        to exclusive. The version is the published one unless ruleVersion names a published or retired one.
+        The same version and range posted again returns the existing run (200, deduplicated true); a failed
+        run is queued again and resumes from its cursor. dry=true is refused. An audit row is written.
+      security: [{ session: [] }]
+      parameters:
+        - { name: ruleId, in: path, required: true, schema: { type: string, format: uuid } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/GamReplayRequest" }
+      responses:
+        "202":
+          description: Queued.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/GamReplayRun" }
+        "200":
+          description: The version and range already had a run; deduplicated is true.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/GamReplayRun" }
+        "400":
+          description: Malformed request, or from is not before to.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Error" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404":
+          description: rule_not_found or version_not_found.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Error" }
+        "409":
+          description: version_not_replayable (a draft, or no published version).
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Error" }
+        "422":
+          description: DRY_RUN_NOT_IN_MVP.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Error" }
+
+  /api/admin/gamification/replays/{replayRunId}:
+    get:
+      tags: [admin]
+      summary: Read a replay run with its live progress
+      description: >
+        Progress is a numeric percent from the stored counters, readable while the run goes; it is 100
+        only when the run is done.
+      security: [{ session: [] }]
+      parameters:
+        - { name: replayRunId, in: path, required: true, schema: { type: string, format: uuid } }
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/GamReplayRun" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404":
+          description: replay_not_found.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Error" }
 
   /api/admin/reminder-templates/check:
     post:

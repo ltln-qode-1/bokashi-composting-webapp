@@ -21,6 +21,7 @@ type fakeAdminStore struct {
 	audit    []auditEntry
 	writes   int
 	failWith error
+	dedup    bool
 }
 
 func (f *fakeAdminStore) ListRules(context.Context, int) ([]RuleSummary, error) {
@@ -58,6 +59,15 @@ func (f *fakeAdminStore) Rollback(context.Context, string, uuid.UUID, int) (Rule
 func (f *fakeAdminStore) Delete(context.Context, string, uuid.UUID) error {
 	_, err := f.write()
 	return err
+}
+
+func (f *fakeAdminStore) EnqueueReplay(context.Context, string, uuid.UUID, ReplayRequest) (ReplayRun, error) {
+	f.writes++
+	return ReplayRun{Deduplicated: f.dedup}, f.failWith
+}
+
+func (f *fakeAdminStore) GetReplay(context.Context, uuid.UUID) (ReplayRun, error) {
+	return ReplayRun{Status: ReplayRunning}, f.failWith
 }
 
 func (f *fakeAdminStore) Audit(_ context.Context, actor, action, _, outcome string, _ map[string]any) error {
@@ -99,6 +109,8 @@ func TestRulesAdminRoutesRequireAdmin(t *testing.T) {
 		{http.MethodPost, someRule + "/publish"},
 		{http.MethodPost, someRule + "/rollback"},
 		{http.MethodDelete, someRule},
+		{http.MethodPost, someRule + "/replay"},
+		{http.MethodGet, "/admin/gamification/replays/" + uuid.NewString()},
 	}
 	for _, c := range cases {
 		f := &fakeAdminStore{}
@@ -182,5 +194,50 @@ func TestRulesAdminHappyPathsAndNotFound(t *testing.T) {
 	last := f.audit[len(f.audit)-1]
 	if last.outcome != OutcomeError || last.action != ActionDelete {
 		t.Fatalf("last audit = %+v", last)
+	}
+}
+
+const replayBody = `{"from":"2026-01-01T00:00:00Z","to":"2026-02-01T00:00:00Z"`
+
+func TestReplayEnqueue(t *testing.T) {
+	f := &fakeAdminStore{}
+	if rec := serveAdmin(f, adminUser, http.MethodPost, someRule+"/replay", replayBody+`,"dry":true}`); rec.Code != http.StatusUnprocessableEntity ||
+		!strings.Contains(rec.Body.String(), "DRY_RUN_NOT_IN_MVP") || f.writes != 0 {
+		t.Fatalf("dry=true = %d %s, writes %d", rec.Code, rec.Body.String(), f.writes)
+	}
+	if len(f.audit) != 1 || f.audit[0].outcome != OutcomeError {
+		t.Fatalf("dry refusal must be audited as error: %+v", f.audit)
+	}
+	if rec := serveAdmin(f, adminUser, http.MethodPost, someRule+"/replay", replayBody+`,"dry":false}`); rec.Code != http.StatusAccepted {
+		t.Fatalf("dry=false = %d, want 202", rec.Code)
+	}
+	f.dedup = true
+	rec := serveAdmin(f, adminUser, http.MethodPost, someRule+"/replay", replayBody+`}`)
+	var got ReplayRun
+	if rec.Code != http.StatusOK || json.Unmarshal(rec.Body.Bytes(), &got) != nil || !got.Deduplicated {
+		t.Fatalf("repeat = %d %s, want 200 with deduplicated", rec.Code, rec.Body.String())
+	}
+	for _, bad := range []string{`{}`, `{"from":"2026-02-01T00:00:00Z","to":"2026-01-01T00:00:00Z"}`, replayBody + `,"x":1}`} {
+		if rec := serveAdmin(f, adminUser, http.MethodPost, someRule+"/replay", bad); rec.Code != http.StatusBadRequest {
+			t.Errorf("body %s = %d, want 400", bad, rec.Code)
+		}
+	}
+}
+
+func TestReplayProgress(t *testing.T) {
+	cases := []struct {
+		s      ReplayStats
+		status string
+		want   float64
+	}{
+		{ReplayStats{}, ReplayQueued, 0},
+		{ReplayStats{TotalEvents: 3000, EventsProcessed: 1000}, ReplayRunning, 33.33},
+		{ReplayStats{TotalEvents: 10, EventsProcessed: 10}, ReplayRunning, 99.99},
+		{ReplayStats{}, ReplayDone, 100},
+	}
+	for _, c := range cases {
+		if got := c.s.Progress(c.status); got != c.want {
+			t.Errorf("%+v %s = %v, want %v", c.s, c.status, got, c.want)
+		}
 	}
 }

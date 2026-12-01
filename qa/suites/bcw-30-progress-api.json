@@ -35,6 +35,9 @@
           "capture": {
             "stored_item": "$.item",
             "stored_done": "$.substepsDone"
+          },
+          "headers": {
+            "Origin": "{{secret:QA_BASE_URL}}"
           }
         },
         {
@@ -96,6 +99,9 @@
           "api_path": "/api/me/checkin",
           "capture": {
             "checked_in": "$.streak.checkedInToday"
+          },
+          "headers": {
+            "Origin": "{{secret:QA_BASE_URL}}"
           }
         },
         {
@@ -116,6 +122,9 @@
           "api_path": "/api/me/checkin",
           "capture": {
             "checked_in_again": "$.streak.checkedInToday"
+          },
+          "headers": {
+            "Origin": "{{secret:QA_BASE_URL}}"
           }
         },
         {

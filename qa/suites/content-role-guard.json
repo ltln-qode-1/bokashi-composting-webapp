@@ -1,0 +1,153 @@
+{
+  "_about": "Role guard for /api/content-admin (BCW-20, BCW-165): six roles, deny by default. Session user is the QA admin = super_admin. Not coverable: learner/analyst/editor/publisher/gamification_admin, since accounts carry no role column and QA_SEED_CMD only promotes the session user to admin, so a lesser-role 403 and an editor-cannot-publish check cannot be set up. Publish and audit-of-publish flows live in content-publish.json.",
+  "schema_version": "1.1.0",
+  "run_id": "content-role-guard",
+  "config": {
+    "base_url": "http://localhost:3000",
+    "parallelism": 1,
+    "video": "fail",
+    "default_timeout_ms": 15000
+  },
+  "namespace": {
+    "run_id": "content-role-guard",
+    "email": "qa+content-role-guard@example.com",
+    "tag": "QA RUN content-role-guard"
+  },
+  "scenarios": [
+    {
+      "name": "The admin session passes the content-admin guard and reads admin content",
+      "tags": [
+        "role-guard",
+        "happy-path"
+      ],
+      "session": true,
+      "steps": [
+        {
+          "kind": "action",
+          "op": "api",
+          "intent": "admin lists tutorials through the admin guard",
+          "method": "GET",
+          "api_path": "/api/admin/tutorials",
+          "headers": {
+            "Origin": "{{secret:QA_BASE_URL}}"
+          },
+          "capture": {
+            "tutorials": "$.tutorials"
+          }
+        },
+        {
+          "kind": "action",
+          "op": "transform",
+          "intent": "count the seeded tutorial in the list",
+          "from_capture": "tutorials",
+          "expr": "[.[] | select(.tutorialId == \"{{secret:QA_SEED_DRAFT_TUTORIAL_ID}}\")] | length",
+          "capture": {
+            "seeded": "$"
+          }
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "the seeded tutorial is returned",
+          "expected": {
+            "kind": "capture_equals",
+            "capture_name": "seeded",
+            "value": "1"
+          }
+        },
+        {
+          "kind": "action",
+          "op": "api",
+          "intent": "admin reaches a content-admin route: guard passes, the missing document answers 404",
+          "method": "POST",
+          "api_path": "/api/content-admin/tutorials/00000000-0000-0000-0000-000000000000/publish",
+          "headers": {
+            "Origin": "{{secret:QA_BASE_URL}}"
+          },
+          "status": 404,
+          "capture": {
+            "err": "$.error"
+          }
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "the answer is not_found, not forbidden_role",
+          "expected": {
+            "kind": "capture_equals",
+            "capture_name": "err",
+            "value": "not_found"
+          }
+        }
+      ]
+    },
+    {
+      "name": "An unauthenticated request is refused by the content-admin and admin guards",
+      "tags": [
+        "role-guard",
+        "negative"
+      ],
+      "steps": [
+        {
+          "kind": "action",
+          "op": "api",
+          "intent": "anonymous content-admin publish is 401",
+          "method": "POST",
+          "api_path": "/api/content-admin/tutorials/00000000-0000-0000-0000-000000000000/publish",
+          "headers": {
+            "Origin": "{{secret:QA_BASE_URL}}"
+          },
+          "status": 401,
+          "capture": {
+            "err": "$.error"
+          }
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "the body says unauthorized",
+          "expected": {
+            "kind": "capture_equals",
+            "capture_name": "err",
+            "value": "unauthorized"
+          }
+        },
+        {
+          "kind": "action",
+          "op": "api",
+          "intent": "anonymous content-admin submit is 401",
+          "method": "POST",
+          "api_path": "/api/content-admin/tutorials/00000000-0000-0000-0000-000000000000/submit",
+          "headers": {
+            "Origin": "{{secret:QA_BASE_URL}}"
+          },
+          "status": 401,
+          "capture": {
+            "err2": "$.error"
+          }
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "the body says unauthorized",
+          "expected": {
+            "kind": "capture_equals",
+            "capture_name": "err2",
+            "value": "unauthorized"
+          }
+        },
+        {
+          "kind": "action",
+          "op": "api",
+          "intent": "anonymous admin tutorials list is refused",
+          "method": "GET",
+          "api_path": "/api/admin/tutorials",
+          "headers": {
+            "Origin": "{{secret:QA_BASE_URL}}"
+          },
+          "status": 401
+        }
+      ]
+    }
+  ]
+}

@@ -27,6 +27,7 @@ import (
 	"github.com/ltln/bokashi-composting-webapp/apps/api/internal/segmentdaily"
 	"github.com/ltln/bokashi-composting-webapp/apps/api/internal/rolluphealth"
 	"github.com/ltln/bokashi-composting-webapp/apps/api/internal/streakclose"
+	"github.com/ltln/bokashi-composting-webapp/apps/api/internal/faqs"
 	"github.com/ltln/bokashi-composting-webapp/apps/api/internal/tutorials"
 	"github.com/ltln/bokashi-composting-webapp/apps/api/internal/users"
 	"github.com/ltln/bokashi-composting-webapp/apps/api/internal/progress"
@@ -64,6 +65,7 @@ func NewRouter(d *app.Deps) http.Handler {
 		streakclose.Register(api, d)
 		gamification.RegisterAdmin(api, d)
 		tutorials.Register(api, d)
+		faqs.Register(api, d)
 		analyticsread.Register(api, d)
 		rolluphealth.Register(api, d.RollupHealth, func(r *http.Request) bool {
 			u, ok := auth.UserFrom(r.Context())

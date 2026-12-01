@@ -1,0 +1,67 @@
+{
+  "_about": "Epic BCW-48 left no card text, branch or commit in the repo, so what it shipped could not be pinned down. This is the thinnest honest scenario on the nearest observable surface, the admin reminder-rule list (newest first), which no other suite reads. The QA user minted by qa-mint is already an admin.",
+  "schema_version": "1.1.0",
+  "run_id": "bcw-359-reminder-rule-list",
+  "config": {
+    "base_url": "http://localhost:3000",
+    "parallelism": 1,
+    "video": "fail",
+    "default_timeout_ms": 15000
+  },
+  "namespace": {
+    "run_id": "bcw-359-reminder-rule-list",
+    "email": "qa+bcw-359-reminder-rule-list@example.com",
+    "tag": "QA RUN bcw-359-reminder-rule-list"
+  },
+  "scenarios": [
+    {
+      "name": "A newly created reminder rule is first in the admin rule list",
+      "tags": ["reminders", "admin", "api", "happy-path"],
+      "session": true,
+      "steps": [
+        {
+          "kind": "action",
+          "op": "api",
+          "intent": "admin creates an enabled reminder rule",
+          "method": "POST",
+          "api_path": "/api/admin/reminder-rules",
+          "headers": { "Origin": "{{secret:QA_BASE_URL}}" },
+          "body": {
+            "ruleId": "{{run_id}}-list-rule",
+            "name": "QA RUN {{run_id}} list rule",
+            "category": "inactivity",
+            "enabled": true,
+            "definition": {
+              "threshold": 0.5,
+              "maxPerDay": 2,
+              "minGapHours": 6,
+              "sequence": [
+                { "delaySeconds": 3600, "channel": "push", "templateKey": "inactivity_nudge" }
+              ]
+            }
+          },
+          "status": 201,
+          "capture": { "rid": "$.ruleId" }
+        },
+        {
+          "kind": "action",
+          "op": "api",
+          "intent": "admin reads the rule list back",
+          "method": "GET",
+          "api_path": "/api/admin/reminder-rules",
+          "capture": { "first_rule": "$.items[0].ruleId" }
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "the rule just created is the newest, so it is listed first",
+          "expected": {
+            "kind": "capture_equals",
+            "capture_name": "first_rule",
+            "value": "{{run_id}}-list-rule"
+          }
+        }
+      ]
+    }
+  ]
+}

@@ -26,6 +26,19 @@
         {
           "kind": "action",
           "op": "api",
+          "intent": "submit the draft version for review",
+          "method": "POST",
+          "api_path": "/api/content-admin/tutorials/{{secret:QA_SEED_DRAFT_TUTORIAL_ID}}/submit",
+          "headers": {
+            "Origin": "{{secret:QA_BASE_URL}}"
+          },
+          "capture": {
+            "sub": "$.status"
+          }
+        },
+        {
+          "kind": "action",
+          "op": "api",
           "intent": "approve the draft version",
           "method": "POST",
           "api_path": "/api/content-admin/tutorials/{{secret:QA_SEED_DRAFT_TUTORIAL_ID}}/approve",

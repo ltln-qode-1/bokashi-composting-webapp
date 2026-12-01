@@ -1,0 +1,170 @@
+{
+  "_about": "Epic BCW-28's own cards were not available when this suite was written, so it covers only the totals and completion fields of GET /api/me/progress (apps/api/internal/progress embedding learner.Summary) for a fresh QA user: zeroed totals and empty completion lists, with the signed-out call refused. Item sub-step writes, check-ins and streak fields are left to the bcw-319 and bcw-32 suites, and no completions are seeded here.",
+  "schema_version": "1.1.0",
+  "run_id": "bcw-331-progress-totals-api",
+  "config": {
+    "base_url": "http://localhost:3000",
+    "parallelism": 1,
+    "video": "fail",
+    "default_timeout_ms": 15000
+  },
+  "namespace": {
+    "run_id": "bcw-331-progress-totals-api",
+    "email": "qa+bcw-331-progress-totals-api@example.com",
+    "tag": "QA RUN bcw-331-progress-totals-api"
+  },
+  "scenarios": [
+    {
+      "name": "A fresh user's totals are all zero",
+      "tags": [
+        "progress",
+        "totals",
+        "api",
+        "signed-in"
+      ],
+      "session": true,
+      "steps": [
+        {
+          "kind": "action",
+          "op": "api",
+          "intent": "read the progress overview",
+          "method": "GET",
+          "api_path": "/api/me/progress",
+          "status": 200,
+          "capture": {
+            "badges": "$.totals.badgesEarned",
+            "chal": "$.totals.challengesCompleted",
+            "streak": "$.totals.currentStreakMax"
+          }
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "no badges earned",
+          "expected": {
+            "kind": "capture_equals",
+            "capture_name": "badges",
+            "value": "0"
+          }
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "no challenges completed",
+          "expected": {
+            "kind": "capture_equals",
+            "capture_name": "chal",
+            "value": "0"
+          }
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "no current streak maximum",
+          "expected": {
+            "kind": "capture_equals",
+            "capture_name": "streak",
+            "value": "0"
+          }
+        }
+      ]
+    },
+    {
+      "name": "A fresh user has no completed tutorials or steps",
+      "tags": [
+        "progress",
+        "completions",
+        "api",
+        "signed-in"
+      ],
+      "session": true,
+      "steps": [
+        {
+          "kind": "action",
+          "op": "api",
+          "intent": "read the progress overview",
+          "method": "GET",
+          "api_path": "/api/me/progress",
+          "status": 200,
+          "capture": {
+            "tut": "$.completedTutorialIds",
+            "step": "$.completedStepIds"
+          }
+        },
+        {
+          "kind": "action",
+          "op": "transform",
+          "intent": "count completed tutorials",
+          "from_capture": "tut",
+          "expr": "length",
+          "capture": {
+            "tut_count": "$"
+          }
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "no tutorials completed",
+          "expected": {
+            "kind": "capture_equals",
+            "capture_name": "tut_count",
+            "value": "0"
+          }
+        },
+        {
+          "kind": "action",
+          "op": "transform",
+          "intent": "count completed steps",
+          "from_capture": "step",
+          "expr": "length",
+          "capture": {
+            "step_count": "$"
+          }
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "no steps completed",
+          "expected": {
+            "kind": "capture_equals",
+            "capture_name": "step_count",
+            "value": "0"
+          }
+        }
+      ]
+    },
+    {
+      "name": "A signed-out caller cannot read the totals",
+      "tags": [
+        "progress",
+        "totals",
+        "api",
+        "anonymous"
+      ],
+      "session": false,
+      "steps": [
+        {
+          "kind": "action",
+          "op": "api",
+          "intent": "read the progress overview without a session",
+          "method": "GET",
+          "api_path": "/api/me/progress",
+          "status": 401,
+          "capture": {
+            "err": "$.error"
+          }
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "the refusal says unauthorized",
+          "expected": {
+            "kind": "capture_equals",
+            "capture_name": "err",
+            "value": "unauthorized"
+          }
+        }
+      ]
+    }
+  ]
+}

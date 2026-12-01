@@ -1,0 +1,145 @@
+{
+  "_about": "Epic BCW-33's own cards were not available when this suite was written, so it covers only what GET /api/health/rollups (apps/api/internal/rolluphealth) shows an anonymous caller: HTTP 200 whatever the job states, an overall status from the documented set, and per job only its name and status, never the error text or the last success day, which are reserved for a signed-in admin. Which jobs exist and their individual states depend on the live database, so those are not asserted.",
+  "schema_version": "1.1.0",
+  "run_id": "bcw-330-rollup-health-api",
+  "config": {
+    "base_url": "http://localhost:3000",
+    "parallelism": 1,
+    "video": "fail",
+    "default_timeout_ms": 15000
+  },
+  "namespace": {
+    "run_id": "bcw-330-rollup-health-api",
+    "email": "qa+bcw-330-rollup-health-api@example.com",
+    "tag": "QA RUN bcw-330-rollup-health-api"
+  },
+  "scenarios": [
+    {
+      "name": "An anonymous caller sees each job's name and status only",
+      "tags": [
+        "rollup-health",
+        "analytics",
+        "api",
+        "anonymous"
+      ],
+      "session": false,
+      "steps": [
+        {
+          "kind": "action",
+          "op": "api",
+          "intent": "read the rollup health anonymously",
+          "method": "GET",
+          "api_path": "/api/health/rollups",
+          "status": 200,
+          "capture": {
+            "overall": "$.status",
+            "jobs": "$.jobs"
+          }
+        },
+        {
+          "kind": "action",
+          "op": "transform",
+          "intent": "check the overall status is a documented value",
+          "from_capture": "overall",
+          "expr": "IN(\"healthy\",\"stale\",\"failing\")",
+          "capture": {
+            "overall_ok": "$"
+          }
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "the overall status is healthy, stale or failing",
+          "expected": {
+            "kind": "capture_equals",
+            "capture_name": "overall_ok",
+            "value": "true"
+          }
+        },
+        {
+          "kind": "action",
+          "op": "transform",
+          "intent": "check every job carries a name and a documented status",
+          "from_capture": "jobs",
+          "expr": "[.[] | (.job | type == \"string\" and length > 0) and (.status | IN(\"healthy\",\"stale\",\"failing\"))] | all",
+          "capture": {
+            "jobs_ok": "$"
+          }
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "every job has a name and a documented status",
+          "expected": {
+            "kind": "capture_equals",
+            "capture_name": "jobs_ok",
+            "value": "true"
+          }
+        },
+        {
+          "kind": "action",
+          "op": "transform",
+          "intent": "check no job leaks admin-only fields",
+          "from_capture": "jobs",
+          "expr": "[.[] | has(\"error\") or has(\"lastSuccessDay\")] | any",
+          "capture": {
+            "leak": "$"
+          }
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "no job exposes error or lastSuccessDay",
+          "expected": {
+            "kind": "capture_equals",
+            "capture_name": "leak",
+            "value": "false"
+          }
+        }
+      ]
+    },
+    {
+      "name": "A signed-in non-admin user gets the same reduced view",
+      "tags": [
+        "rollup-health",
+        "analytics",
+        "api",
+        "signed-in"
+      ],
+      "session": true,
+      "steps": [
+        {
+          "kind": "action",
+          "op": "api",
+          "intent": "read the rollup health as a plain user",
+          "method": "GET",
+          "api_path": "/api/health/rollups",
+          "status": 200,
+          "capture": {
+            "jobs": "$.jobs"
+          }
+        },
+        {
+          "kind": "action",
+          "op": "transform",
+          "intent": "check no job leaks admin-only fields",
+          "from_capture": "jobs",
+          "expr": "[.[] | has(\"error\") or has(\"lastSuccessDay\")] | any",
+          "capture": {
+            "leak": "$"
+          }
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "no job exposes error or lastSuccessDay",
+          "expected": {
+            "kind": "capture_equals",
+            "capture_name": "leak",
+            "value": "false"
+          }
+        }
+      ]
+    }
+  ]
+}

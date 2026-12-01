@@ -1,0 +1,309 @@
+{
+  "_about": "Epic BCW-24's own cards were not available when this suite was written, so it covers only what the learner read endpoints GET /api/me/awards, /api/me/streak and /api/me/challenges (apps/api/internal/learner) show for a fresh QA user: empty collections, zeroed streak figures and well-formed responses. It never seeds awards, streaks or challenge windows, so no populated-state behaviour is asserted.",
+  "schema_version": "1.1.0",
+  "run_id": "bcw-329-learner-gamification-api",
+  "config": {
+    "base_url": "http://localhost:3000",
+    "parallelism": 1,
+    "video": "fail",
+    "default_timeout_ms": 15000
+  },
+  "namespace": {
+    "run_id": "bcw-329-learner-gamification-api",
+    "email": "qa+bcw-329-learner-gamification-api@example.com",
+    "tag": "QA RUN bcw-329-learner-gamification-api"
+  },
+  "scenarios": [
+    {
+      "name": "A fresh user has no awards and no further page",
+      "tags": [
+        "gamification",
+        "awards",
+        "api",
+        "signed-in"
+      ],
+      "session": true,
+      "steps": [
+        {
+          "kind": "action",
+          "op": "api",
+          "intent": "read the awards page",
+          "method": "GET",
+          "api_path": "/api/me/awards",
+          "status": 200,
+          "capture": {
+            "items": "$.items",
+            "next": "$.nextCursor"
+          }
+        },
+        {
+          "kind": "action",
+          "op": "transform",
+          "intent": "count the awards",
+          "from_capture": "items",
+          "expr": "length",
+          "capture": {
+            "award_count": "$"
+          }
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "a fresh user has no awards",
+          "expected": {
+            "kind": "capture_equals",
+            "capture_name": "award_count",
+            "value": "0"
+          }
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "there is no next cursor",
+          "expected": {
+            "kind": "capture_equals",
+            "capture_name": "next",
+            "value": "null"
+          }
+        }
+      ]
+    },
+    {
+      "name": "A fresh user has an empty streak view with zeroed figures",
+      "tags": [
+        "gamification",
+        "streak",
+        "api",
+        "signed-in"
+      ],
+      "session": true,
+      "steps": [
+        {
+          "kind": "action",
+          "op": "api",
+          "intent": "read the streak view",
+          "method": "GET",
+          "api_path": "/api/me/streak",
+          "status": 200,
+          "capture": {
+            "rules": "$.rules",
+            "cur": "$.current",
+            "lng": "$.longest",
+            "stale": "$.stale",
+            "outage": "$.outageCoveredDays"
+          }
+        },
+        {
+          "kind": "action",
+          "op": "transform",
+          "intent": "count the streak rules",
+          "from_capture": "rules",
+          "expr": "length",
+          "capture": {
+            "rule_count": "$"
+          }
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "a fresh user has no streak rules",
+          "expected": {
+            "kind": "capture_equals",
+            "capture_name": "rule_count",
+            "value": "0"
+          }
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "the current streak is zero",
+          "expected": {
+            "kind": "capture_equals",
+            "capture_name": "cur",
+            "value": "0"
+          }
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "the longest streak is zero",
+          "expected": {
+            "kind": "capture_equals",
+            "capture_name": "lng",
+            "value": "0"
+          }
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "an empty view is not stale",
+          "expected": {
+            "kind": "capture_equals",
+            "capture_name": "stale",
+            "value": "false"
+          }
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "no outage-covered days",
+          "expected": {
+            "kind": "capture_equals",
+            "capture_name": "outage",
+            "value": "0"
+          }
+        }
+      ]
+    },
+    {
+      "name": "A fresh user has no challenge windows",
+      "tags": [
+        "gamification",
+        "challenges",
+        "api",
+        "signed-in"
+      ],
+      "session": true,
+      "steps": [
+        {
+          "kind": "action",
+          "op": "api",
+          "intent": "read the challenges",
+          "method": "GET",
+          "api_path": "/api/me/challenges",
+          "status": 200,
+          "capture": {
+            "items": "$.items"
+          }
+        },
+        {
+          "kind": "action",
+          "op": "transform",
+          "intent": "count the challenges",
+          "from_capture": "items",
+          "expr": "length",
+          "capture": {
+            "challenge_count": "$"
+          }
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "a fresh user has no challenges",
+          "expected": {
+            "kind": "capture_equals",
+            "capture_name": "challenge_count",
+            "value": "0"
+          }
+        }
+      ]
+    },
+    {
+      "name": "A small awards limit is accepted and an out-of-range one is refused",
+      "tags": [
+        "gamification",
+        "awards",
+        "api",
+        "validation",
+        "signed-in"
+      ],
+      "session": true,
+      "steps": [
+        {
+          "kind": "action",
+          "op": "api",
+          "intent": "read awards with limit 1",
+          "method": "GET",
+          "api_path": "/api/me/awards?limit=1",
+          "status": 200,
+          "capture": {
+            "items": "$.items"
+          }
+        },
+        {
+          "kind": "action",
+          "op": "transform",
+          "intent": "count the awards",
+          "from_capture": "items",
+          "expr": "length",
+          "capture": {
+            "award_count": "$"
+          }
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "a fresh user still has no awards",
+          "expected": {
+            "kind": "capture_equals",
+            "capture_name": "award_count",
+            "value": "0"
+          }
+        },
+        {
+          "kind": "action",
+          "op": "api",
+          "intent": "read awards with limit 0",
+          "method": "GET",
+          "api_path": "/api/me/awards?limit=0",
+          "status": 400,
+          "capture": {
+            "err": "$.error"
+          }
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "limit 0 is refused",
+          "expected": {
+            "kind": "capture_equals",
+            "capture_name": "err",
+            "value": "limit must be 1-100"
+          }
+        },
+        {
+          "kind": "action",
+          "op": "api",
+          "intent": "read awards with limit 101",
+          "method": "GET",
+          "api_path": "/api/me/awards?limit=101",
+          "status": 400,
+          "capture": {
+            "err": "$.error"
+          }
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "limit 101 is refused",
+          "expected": {
+            "kind": "capture_equals",
+            "capture_name": "err",
+            "value": "limit must be 1-100"
+          }
+        },
+        {
+          "kind": "action",
+          "op": "api",
+          "intent": "read awards with a garbage cursor",
+          "method": "GET",
+          "api_path": "/api/me/awards?cursor=!!!",
+          "status": 400,
+          "capture": {
+            "err": "$.error"
+          }
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "a malformed cursor is refused",
+          "expected": {
+            "kind": "capture_equals",
+            "capture_name": "err",
+            "value": "invalid cursor"
+          }
+        }
+      ]
+    }
+  ]
+}

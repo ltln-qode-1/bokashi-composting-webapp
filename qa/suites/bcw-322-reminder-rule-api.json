@@ -52,6 +52,9 @@
             "rid": "$.ruleId",
             "cur": "$.currentVersion",
             "en": "$.enabled"
+          },
+          "headers": {
+            "Origin": "{{secret:QA_BASE_URL}}"
           }
         },
         {
@@ -97,6 +100,9 @@
           },
           "capture": {
             "ver": "$.version"
+          },
+          "headers": {
+            "Origin": "{{secret:QA_BASE_URL}}"
           }
         },
         {
@@ -148,6 +154,9 @@
           "api_path": "/api/admin/reminder-rules/{{rid}}/disable",
           "capture": {
             "en2": "$.enabled"
+          },
+          "headers": {
+            "Origin": "{{secret:QA_BASE_URL}}"
           }
         },
         {

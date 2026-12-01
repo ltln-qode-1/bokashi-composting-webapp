@@ -10,6 +10,7 @@ export const admin = {
     { href: "/admin/users", label: "Người dùng" },
     { href: "/admin/gamification", label: "Huy hiệu" },
     { href: "/admin/analytics/drop-off", label: "Rời bỏ" },
+    { href: "/admin/analytics/segments", label: "Phân nhóm" },
   ],
   userMgmt: {
     pageTitle: "Người dùng",

@@ -6,6 +6,7 @@ import { api } from "@/lib/api";
 
 export type Funnel = components["schemas"]["AnalyticsFunnel"];
 export type DropOff = components["schemas"]["AnalyticsDropOff"];
+export type Segments = components["schemas"]["AnalyticsSegments"];
 export type Freshness = components["schemas"]["AnalyticsFreshness"];
 
 const BASE = "/admin/analytics";
@@ -60,5 +61,14 @@ export function useDropOff(tutorialId: string, from: string, to: string, enabled
     ]);
     return { funnel, dropOff };
   }, [tutorialId, from, to, enabled]);
+  return useLoad(fetcher);
+}
+
+/** Segment head counts as of `day` (the latest computed day when empty). Counts only. */
+export function useSegments(day: string) {
+  const fetcher = useCallback(() => {
+    const q = day === "" ? "" : `?${new URLSearchParams({ day }).toString()}`;
+    return api<Segments>(`${BASE}/segments${q}`);
+  }, [day]);
   return useLoad(fetcher);
 }

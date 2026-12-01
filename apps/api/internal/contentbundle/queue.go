@@ -6,6 +6,7 @@ import (
 	"time"
 
 	"github.com/jackc/pgx/v5"
+	"github.com/jackc/pgx/v5/pgconn"
 	"github.com/jackc/pgx/v5/pgxpool"
 )
 
@@ -39,14 +40,25 @@ type PgQueue struct {
 	StaleAfter time.Duration
 }
 
-// Enqueue relies on the one-pending-job-per-locale unique index.
-func (q PgQueue) Enqueue(ctx context.Context, locale string) (bool, error) {
-	tag, err := q.DB.Exec(ctx,
+// Execer is the subset of *pgxpool.Pool (or pgx.Tx) EnqueueExec uses.
+type Execer interface {
+	Exec(ctx context.Context, sql string, args ...any) (pgconn.CommandTag, error)
+}
+
+// EnqueueExec adds the pending rebuild row for locale on db. Pass a
+// transaction to enqueue atomically with the change that needs the rebuild.
+// It relies on the one-pending-job-per-locale unique index.
+func EnqueueExec(ctx context.Context, db Execer, locale string) (bool, error) {
+	tag, err := db.Exec(ctx,
 		`INSERT INTO content_bundle_job (locale) VALUES ($1) ON CONFLICT (locale) WHERE status = 'pending' DO NOTHING`, locale)
 	if err != nil {
 		return false, err
 	}
 	return tag.RowsAffected() == 1, nil
+}
+
+func (q PgQueue) Enqueue(ctx context.Context, locale string) (bool, error) {
+	return EnqueueExec(ctx, q.DB, locale)
 }
 
 // Claim uses SKIP LOCKED so concurrent workers never take the same job. A

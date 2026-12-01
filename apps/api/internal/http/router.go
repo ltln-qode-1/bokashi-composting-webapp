@@ -20,6 +20,7 @@ import (
 	"github.com/ltln/bokashi-composting-webapp/apps/api/internal/consent"
 	"github.com/ltln/bokashi-composting-webapp/apps/api/internal/contentdelivery"
 	"github.com/ltln/bokashi-composting-webapp/apps/api/internal/contentguard"
+	"github.com/ltln/bokashi-composting-webapp/apps/api/internal/contentpublish"
 	"github.com/ltln/bokashi-composting-webapp/apps/api/internal/events"
 	"github.com/ltln/bokashi-composting-webapp/apps/api/internal/gamification"
 	"github.com/ltln/bokashi-composting-webapp/apps/api/internal/ingest"
@@ -71,6 +72,7 @@ func NewRouter(d *app.Deps) http.Handler {
 		contentdelivery.Register(api, d)
 		if guarded := contentguard.Register(api, d); guarded != nil {
 			tutorials.RegisterRollback(guarded, d)
+			contentpublish.Register(guarded, d)
 		}
 		analyticsread.Register(api, d)
 		rolluphealth.Register(api, d.RollupHealth, func(r *http.Request) bool {

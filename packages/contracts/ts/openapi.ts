@@ -1162,6 +1162,317 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/content-admin/{slug}/{id}/publish": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Publish a version of a tutorial or FAQ */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    slug: "tutorials" | "faqs";
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: {
+                content: {
+                    "application/json": components["schemas"]["ContentPublishRequest"];
+                };
+            };
+            responses: {
+                /** @description The published version. */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ContentPublishResult"];
+                    };
+                };
+                /** @description Unknown collection or document. */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description approval_required, or the version is already live. */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description validation_failed; the live document is unchanged. */
+                422: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                401: components["responses"]["Unauthorized"];
+                403: components["responses"]["Forbidden"];
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/content-admin/{slug}/{id}/unpublish": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Take the live version off the site */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    slug: "tutorials" | "faqs";
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description The version that was taken down. */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ContentPublishResult"];
+                    };
+                };
+                /** @description Unknown collection or document. */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description Nothing is published. */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                401: components["responses"]["Unauthorized"];
+                403: components["responses"]["Forbidden"];
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/content-admin/{slug}/{id}/approve": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Approve a version for publishing */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    slug: "tutorials" | "faqs";
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: {
+                content: {
+                    "application/json": components["schemas"]["ContentPublishRequest"];
+                };
+            };
+            responses: {
+                /** @description The approved version. */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ContentPublishResult"];
+                    };
+                };
+                /** @description Unknown collection or document. */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description validation_failed. */
+                422: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                401: components["responses"]["Unauthorized"];
+                403: components["responses"]["Forbidden"];
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/content-admin/{slug}/{id}/schedule": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Schedule a publish or unpublish */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    slug: "tutorials" | "faqs";
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["ContentScheduleRequest"];
+                };
+            };
+            responses: {
+                /** @description The pending schedule. */
+                201: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ContentScheduleResult"];
+                    };
+                };
+                /** @description Unknown collection, document or replaced schedule. */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description schedule_in_past or schedule_conflict. */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description validation_failed. */
+                422: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                401: components["responses"]["Unauthorized"];
+                403: components["responses"]["Forbidden"];
+            };
+        };
+        /** Cancel the pending schedule of one action */
+        delete: {
+            parameters: {
+                query: {
+                    action: "publish" | "unpublish";
+                };
+                header?: never;
+                path: {
+                    slug: "tutorials" | "faqs";
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description The cancelled schedule. */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ContentScheduleResult"];
+                    };
+                };
+                /** @description Nothing pending for that action. */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description validation_failed. */
+                422: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                401: components["responses"]["Unauthorized"];
+                403: components["responses"]["Forbidden"];
+            };
+        };
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/config/bundle": {
         parameters: {
             query?: never;
@@ -2792,6 +3103,45 @@ export interface components {
             body: string;
             tagIds: string[];
             relatedTutorialIds: string[];
+        };
+        ContentPublishRequest: {
+            /** @description Version number; the latest version when omitted. */
+            versionId?: number;
+        };
+        ContentPublishResult: {
+            /** @enum {string} */
+            slug: "tutorials" | "faqs";
+            id: string;
+            versionId: number;
+            /** @enum {string} */
+            status: "published" | "draft" | "approved";
+        };
+        ContentScheduleRequest: {
+            /** @enum {string} */
+            action: "publish" | "unpublish";
+            /**
+             * Format: date-time
+             * @description Absolute ISO 8601 UTC time.
+             */
+            at: string;
+            /** @description Publish only; the latest version when omitted. */
+            versionId?: number;
+            /** @description Id of the pending schedule of the same action to replace. */
+            replaceScheduleId?: number;
+        };
+        ContentScheduleResult: {
+            scheduleId: number;
+            /** @enum {string} */
+            slug: "tutorials" | "faqs";
+            id: string;
+            /** @enum {string} */
+            action: "publish" | "unpublish";
+            versionId?: number;
+            /** Format: date-time */
+            at: string;
+            /** @enum {string} */
+            status: "pending" | "cancelled";
+            replacedScheduleId?: number;
         };
         ContentBundle: {
             tutorials: components["schemas"]["ContentTutorial"][];

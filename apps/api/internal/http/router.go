@@ -18,6 +18,7 @@ import (
 	"github.com/ltln/bokashi-composting-webapp/apps/api/internal/auth"
 	"github.com/ltln/bokashi-composting-webapp/apps/api/internal/bundle"
 	"github.com/ltln/bokashi-composting-webapp/apps/api/internal/consent"
+	"github.com/ltln/bokashi-composting-webapp/apps/api/internal/contentguard"
 	"github.com/ltln/bokashi-composting-webapp/apps/api/internal/events"
 	"github.com/ltln/bokashi-composting-webapp/apps/api/internal/gamification"
 	"github.com/ltln/bokashi-composting-webapp/apps/api/internal/ingest"
@@ -66,6 +67,7 @@ func NewRouter(d *app.Deps) http.Handler {
 		gamification.RegisterAdmin(api, d)
 		tutorials.Register(api, d)
 		faqs.Register(api, d)
+		contentguard.Register(api, d)
 		analyticsread.Register(api, d)
 		rolluphealth.Register(api, d.RollupHealth, func(r *http.Request) bool {
 			u, ok := auth.UserFrom(r.Context())

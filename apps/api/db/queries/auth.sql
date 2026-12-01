@@ -1,12 +1,13 @@
 -- name: UpsertUserByGoogleSub :one
 -- Creates the user on first login; later logins refresh the profile fields.
--- is_admin is never touched here (set by hand with `make admin`).
-INSERT INTO users (google_sub, email, name, avatar_url)
-VALUES ($1, $2, $3, $4)
+-- Only the profile fields and last_login_at change on conflict, and last_login_at moves for active users only.
+INSERT INTO users (google_sub, email, name, avatar_url, last_login_at)
+VALUES ($1, $2, $3, $4, now())
 ON CONFLICT (google_sub) DO UPDATE
 SET email = EXCLUDED.email,
     name = EXCLUDED.name,
-    avatar_url = EXCLUDED.avatar_url
+    avatar_url = EXCLUDED.avatar_url,
+    last_login_at = CASE WHEN users.status = 'active' THEN now() ELSE users.last_login_at END
 RETURNING *;
 
 -- name: CreateSession :exec
@@ -21,7 +22,8 @@ SELECT s.expires_at,
        u.email,
        u.name,
        u.avatar_url,
-       u.is_admin
+       u.is_admin,
+       u.status
 FROM sessions s
 JOIN users u ON u.id = s.user_id
 WHERE s.id = $1;

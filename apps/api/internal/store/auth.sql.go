@@ -52,7 +52,8 @@ SELECT s.expires_at,
        u.email,
        u.name,
        u.avatar_url,
-       u.is_admin
+       u.is_admin,
+       u.status
 FROM sessions s
 JOIN users u ON u.id = s.user_id
 WHERE s.id = $1
@@ -65,6 +66,7 @@ type GetSessionUserRow struct {
 	Name      pgtype.Text        `json:"name"`
 	AvatarUrl pgtype.Text        `json:"avatar_url"`
 	IsAdmin   bool               `json:"is_admin"`
+	Status    string             `json:"status"`
 }
 
 // One primary-key lookup per request. is_admin is read live from users, so a
@@ -79,18 +81,20 @@ func (q *Queries) GetSessionUser(ctx context.Context, id string) (GetSessionUser
 		&i.Name,
 		&i.AvatarUrl,
 		&i.IsAdmin,
+		&i.Status,
 	)
 	return i, err
 }
 
 const upsertUserByGoogleSub = `-- name: UpsertUserByGoogleSub :one
-INSERT INTO users (google_sub, email, name, avatar_url)
-VALUES ($1, $2, $3, $4)
+INSERT INTO users (google_sub, email, name, avatar_url, last_login_at)
+VALUES ($1, $2, $3, $4, now())
 ON CONFLICT (google_sub) DO UPDATE
 SET email = EXCLUDED.email,
     name = EXCLUDED.name,
-    avatar_url = EXCLUDED.avatar_url
-RETURNING id, google_sub, email, name, avatar_url, is_admin, created_at
+    avatar_url = EXCLUDED.avatar_url,
+    last_login_at = CASE WHEN users.status = 'active' THEN now() ELSE users.last_login_at END
+RETURNING id, google_sub, email, name, avatar_url, is_admin, created_at, status, disabled_at, last_login_at
 `
 
 type UpsertUserByGoogleSubParams struct {
@@ -101,7 +105,7 @@ type UpsertUserByGoogleSubParams struct {
 }
 
 // Creates the user on first login; later logins refresh the profile fields.
-// is_admin is never touched here (set by hand with `make admin`).
+// Only the profile fields and last_login_at change on conflict, and last_login_at moves for active users only.
 func (q *Queries) UpsertUserByGoogleSub(ctx context.Context, arg UpsertUserByGoogleSubParams) (User, error) {
 	row := q.db.QueryRow(ctx, upsertUserByGoogleSub,
 		arg.GoogleSub,
@@ -118,6 +122,9 @@ func (q *Queries) UpsertUserByGoogleSub(ctx context.Context, arg UpsertUserByGoo
 		&i.AvatarUrl,
 		&i.IsAdmin,
 		&i.CreatedAt,
+		&i.Status,
+		&i.DisabledAt,
+		&i.LastLoginAt,
 	)
 	return i, err
 }

@@ -68,13 +68,34 @@ type Session struct {
 }
 
 type User struct {
-	ID        uuid.UUID          `json:"id"`
-	GoogleSub string             `json:"google_sub"`
-	Email     string             `json:"email"`
-	Name      pgtype.Text        `json:"name"`
-	AvatarUrl pgtype.Text        `json:"avatar_url"`
-	IsAdmin   bool               `json:"is_admin"`
-	CreatedAt pgtype.Timestamptz `json:"created_at"`
+	ID          uuid.UUID          `json:"id"`
+	GoogleSub   string             `json:"google_sub"`
+	Email       string             `json:"email"`
+	Name        pgtype.Text        `json:"name"`
+	AvatarUrl   pgtype.Text        `json:"avatar_url"`
+	IsAdmin     bool               `json:"is_admin"`
+	CreatedAt   pgtype.Timestamptz `json:"created_at"`
+	Status      string             `json:"status"`
+	DisabledAt  pgtype.Timestamptz `json:"disabled_at"`
+	LastLoginAt pgtype.Timestamptz `json:"last_login_at"`
+}
+
+type UserBadge struct {
+	UserID   uuid.NullUUID      `json:"user_id"`
+	Badge    string             `json:"badge"`
+	EarnedAt pgtype.Timestamptz `json:"earned_at"`
+}
+
+type UserCheckin struct {
+	UserID uuid.NullUUID `json:"user_id"`
+	Day    pgtype.Date   `json:"day"`
+}
+
+type UserProgress struct {
+	UserID       uuid.NullUUID      `json:"user_id"`
+	Item         string             `json:"item"`
+	SubstepsDone int32              `json:"substeps_done"`
+	CompletedAt  pgtype.Timestamptz `json:"completed_at"`
 }
 
 type WebAccessLog struct {

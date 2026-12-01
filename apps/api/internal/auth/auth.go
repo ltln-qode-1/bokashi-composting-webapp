@@ -54,6 +54,8 @@ func UserFrom(ctx context.Context) (*User, bool) {
 // DELETE) whose Origin does not match APP_ORIGIN get 403, as CSRF protection
 // for every /api route.
 //
+// A disabled user's request is answered 401 {"error":"account_disabled"}.
+//
 // Expired or unknown sessions are treated as anonymous, and the stale cookie
 // is cleared.
 func LoadSession(d *app.Deps) func(http.Handler) http.Handler {

@@ -1,0 +1,180 @@
+{
+  "_about": "Epic BCW-60 builds the gamification engine (gam_* tables, bounded evaluator, idempotent award writer) with no user-visible surface of its own; this API-level suite drives the award outcomes users can already observe: badges appearing in the progress overview after completing setup and checking in.",
+  "schema_version": "1.1.0",
+  "run_id": "bcw-317-gamification-progress-api",
+  "config": {
+    "base_url": "http://localhost:3000",
+    "parallelism": 1,
+    "video": "fail",
+    "default_timeout_ms": 15000
+  },
+  "namespace": {
+    "run_id": "bcw-317-gamification-progress-api",
+    "email": "qa+bcw-317-gamification-progress-api@example.com",
+    "tag": "QA RUN bcw-317-gamification-progress-api"
+  },
+  "scenarios": [
+    {
+      "name": "Completing all three setup steps awards the bin_ready badge",
+      "tags": [
+        "gamification",
+        "api",
+        "happy-path"
+      ],
+      "session": true,
+      "steps": [
+        {
+          "kind": "action",
+          "op": "api",
+          "intent": "user finishes all three sub-steps of setup_1",
+          "method": "PUT",
+          "api_path": "/api/me/progress/setup_1",
+          "body": {
+            "substepsDone": 3
+          },
+          "capture": {
+            "done_1": "$.completed"
+          }
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "setup_1 is stored as completed",
+          "expected": {
+            "kind": "capture_equals",
+            "capture_name": "done_1",
+            "value": "true"
+          }
+        },
+        {
+          "kind": "action",
+          "op": "api",
+          "intent": "user finishes all three sub-steps of setup_2",
+          "method": "PUT",
+          "api_path": "/api/me/progress/setup_2",
+          "body": {
+            "substepsDone": 3
+          },
+          "capture": {
+            "done_2": "$.completed"
+          }
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "setup_2 is stored as completed",
+          "expected": {
+            "kind": "capture_equals",
+            "capture_name": "done_2",
+            "value": "true"
+          }
+        },
+        {
+          "kind": "action",
+          "op": "api",
+          "intent": "user finishes all three sub-steps of setup_3",
+          "method": "PUT",
+          "api_path": "/api/me/progress/setup_3",
+          "body": {
+            "substepsDone": 3
+          },
+          "capture": {
+            "done_3": "$.completed"
+          }
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "setup_3 is stored as completed",
+          "expected": {
+            "kind": "capture_equals",
+            "capture_name": "done_3",
+            "value": "true"
+          }
+        },
+        {
+          "kind": "action",
+          "op": "api",
+          "intent": "read the overview back",
+          "method": "GET",
+          "api_path": "/api/me/progress",
+          "capture": {
+            "bin_ready": "$.badges[?(@.badge=='bin_ready')].badge"
+          }
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "finishing the last setup step awarded the bin_ready badge",
+          "expected": {
+            "kind": "capture_equals",
+            "capture_name": "bin_ready",
+            "value": "bin_ready"
+          }
+        }
+      ]
+    },
+    {
+      "name": "The first daily check-in awards the first_checkin badge",
+      "tags": [
+        "gamification",
+        "checkin",
+        "api"
+      ],
+      "session": true,
+      "steps": [
+        {
+          "kind": "action",
+          "op": "api",
+          "intent": "signed-in user checks in for the first time",
+          "method": "POST",
+          "api_path": "/api/me/checkin",
+          "capture": {
+            "today": "$.streak.checkedInToday"
+          }
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "today is checked in",
+          "expected": {
+            "kind": "capture_equals",
+            "capture_name": "today",
+            "value": "true"
+          }
+        },
+        {
+          "kind": "action",
+          "op": "api",
+          "intent": "read the overview back",
+          "method": "GET",
+          "api_path": "/api/me/progress",
+          "capture": {
+            "first": "$.badges[?(@.badge=='first_checkin')].badge",
+            "stored_today": "$.streak.checkedInToday"
+          }
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "the first check-in badge is listed",
+          "expected": {
+            "kind": "capture_equals",
+            "capture_name": "first",
+            "value": "first_checkin"
+          }
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "the check-in persisted",
+          "expected": {
+            "kind": "capture_equals",
+            "capture_name": "stored_today",
+            "value": "true"
+          }
+        }
+      ]
+    }
+  ]
+}

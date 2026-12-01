@@ -49,6 +49,9 @@ type Querier interface {
 	OverviewHours(ctx context.Context, arg store.OverviewHoursParams) ([]store.OverviewHoursRow, error)
 	OverviewFunnel(ctx context.Context, arg store.OverviewFunnelParams) (store.OverviewFunnelRow, error)
 	OverviewOnline(ctx context.Context, arg store.OverviewOnlineParams) (int64, error)
+	OverviewRetention(ctx context.Context, arg store.OverviewRetentionParams) (store.OverviewRetentionRow, error)
+	OverviewMotivation(ctx context.Context, arg store.OverviewMotivationParams) (store.OverviewMotivationRow, error)
+	OverviewCompletions(ctx context.Context, arg store.OverviewCompletionsParams) ([]store.OverviewCompletionsRow, error)
 }
 
 // Handler serves the /api/admin routes.

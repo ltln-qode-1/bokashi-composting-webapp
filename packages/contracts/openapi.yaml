@@ -53,7 +53,7 @@ components:
         error: { type: string }
     EventType:
       type: string
-      enum: [page_view, switch_tab, view_3d_step, click_faq_3d]
+      enum: [page_view, switch_tab, view_3d_step, click_faq_3d, step_complete, faq_complete, checkin, badge_earned]
     FeatureTarget:
       type: string
       enum:
@@ -177,6 +177,36 @@ components:
             allSteps: { type: integer }
             faqTab: { type: integer }
             faqDetail: { type: integer }
+        retention:
+          $ref: "#/components/schemas/OverviewRetention"
+        motivation:
+          $ref: "#/components/schemas/OverviewMotivation"
+    OverviewRetention:
+      type: object
+      description: Optional. Share (0-100) of the users first seen in the period who came back on local day 1, 7 and 30 after their first day, among those old enough to be measured; null when nobody is. Derived from user_hash only.
+      required: [d1, d7, d30]
+      properties:
+        d1: { type: [number, "null"] }
+        d7: { type: [number, "null"] }
+        d30: { type: [number, "null"] }
+    OverviewMotivation:
+      type: object
+      description: Optional. Check-in, streak, badge and completion counts for the period.
+      required: [checkinUsers, avgStreak, badgesEarned, completionFunnel]
+      properties:
+        checkinUsers: { type: integer, description: Distinct visitors with a checkin event. }
+        avgStreak: { type: number, description: Mean of each check-in user's longest run of consecutive local days with a check-in. }
+        badgesEarned: { type: integer, description: badge_earned events. }
+        completionFunnel:
+          type: array
+          description: Users who completed each setup step or FAQ.
+          items:
+            type: object
+            required: [eventType, target, users]
+            properties:
+              eventType: { type: string, enum: [step_complete, faq_complete] }
+              target: { $ref: "#/components/schemas/FeatureTarget" }
+              users: { type: integer }
     LogRow:
       type: object
       properties:

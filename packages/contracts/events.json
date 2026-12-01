@@ -24,6 +24,30 @@
       "name": "ClickFAQ3D",
       "description": "An FAQ detail was opened (FAQ detail mount).",
       "targets": ["FAQ_1_Smell", "FAQ_2_Maggots", "FAQ_3_Liquid", "FAQ_4_Mold", "FAQ_5_Disposal"]
+    },
+    {
+      "value": "step_complete",
+      "name": "StepComplete",
+      "description": "A setup step checklist was completed.",
+      "targets": ["3D_Setup_Layer1", "3D_Setup_Layer2", "3D_Setup_Layer3"]
+    },
+    {
+      "value": "faq_complete",
+      "name": "FAQComplete",
+      "description": "An FAQ animation was watched to the end.",
+      "targets": ["FAQ_1_Smell", "FAQ_2_Maggots", "FAQ_3_Liquid", "FAQ_4_Mold", "FAQ_5_Disposal"]
+    },
+    {
+      "value": "checkin",
+      "name": "Checkin",
+      "description": "Daily bin check-in. Takes no feature target.",
+      "targets": []
+    },
+    {
+      "value": "badge_earned",
+      "name": "BadgeEarned",
+      "description": "A badge was earned. Takes no feature target.",
+      "targets": []
     }
   ],
   "featureTargets": [

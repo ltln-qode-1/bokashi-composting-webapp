@@ -128,3 +128,80 @@ SELECT count(DISTINCT COALESCE(user_hash, 'sid:' || session_id))::bigint AS onli
 FROM web_access_logs
 WHERE ts >= sqlc.arg('since_ts')::timestamptz
   AND (sqlc.narg('device')::text IS NULL OR device_type = sqlc.narg('device'));
+
+-- name: OverviewRetention :one
+-- Day-N retention of the cohort first seen in [from_ts, to_ts): the share (0-100)
+-- of visitors who have any event on local day first+N, among those whose day
+-- first+N is not after now_ts. NULL when no visitor is old enough yet.
+WITH first_seen AS (
+  SELECT COALESCE(user_hash, 'sid:' || session_id) AS visitor,
+         min(ts) AS first_ts
+  FROM web_access_logs
+  GROUP BY 1
+),
+cohort AS (
+  SELECT visitor, (first_ts AT TIME ZONE 'Asia/Ho_Chi_Minh')::date AS first_day
+  FROM first_seen
+  WHERE first_ts >= sqlc.arg('from_ts')::timestamptz
+    AND first_ts < sqlc.arg('to_ts')::timestamptz
+    AND (sqlc.narg('device')::text IS NULL OR EXISTS (
+      SELECT 1 FROM web_access_logs w
+      WHERE COALESCE(w.user_hash, 'sid:' || w.session_id) = first_seen.visitor
+        AND w.device_type = sqlc.narg('device')))
+),
+active AS (
+  SELECT DISTINCT COALESCE(user_hash, 'sid:' || session_id) AS visitor,
+         (ts AT TIME ZONE 'Asia/Ho_Chi_Minh')::date AS day
+  FROM web_access_logs
+  WHERE ts >= sqlc.arg('from_ts')::timestamptz
+)
+SELECT
+  (100.0 * count(*) FILTER (WHERE c.first_day + 1 <= (sqlc.arg('now_ts')::timestamptz AT TIME ZONE 'Asia/Ho_Chi_Minh')::date
+                             AND EXISTS (SELECT 1 FROM active a WHERE a.visitor = c.visitor AND a.day = c.first_day + 1))
+   / NULLIF(count(*) FILTER (WHERE c.first_day + 1 <= (sqlc.arg('now_ts')::timestamptz AT TIME ZONE 'Asia/Ho_Chi_Minh')::date), 0))::float8 AS d1,
+  (100.0 * count(*) FILTER (WHERE c.first_day + 7 <= (sqlc.arg('now_ts')::timestamptz AT TIME ZONE 'Asia/Ho_Chi_Minh')::date
+                             AND EXISTS (SELECT 1 FROM active a WHERE a.visitor = c.visitor AND a.day = c.first_day + 7))
+   / NULLIF(count(*) FILTER (WHERE c.first_day + 7 <= (sqlc.arg('now_ts')::timestamptz AT TIME ZONE 'Asia/Ho_Chi_Minh')::date), 0))::float8 AS d7,
+  (100.0 * count(*) FILTER (WHERE c.first_day + 30 <= (sqlc.arg('now_ts')::timestamptz AT TIME ZONE 'Asia/Ho_Chi_Minh')::date
+                             AND EXISTS (SELECT 1 FROM active a WHERE a.visitor = c.visitor AND a.day = c.first_day + 30))
+   / NULLIF(count(*) FILTER (WHERE c.first_day + 30 <= (sqlc.arg('now_ts')::timestamptz AT TIME ZONE 'Asia/Ho_Chi_Minh')::date), 0))::float8 AS d30
+FROM cohort c;
+
+-- name: OverviewMotivation :one
+-- Check-in users, their mean longest streak (consecutive local days) and badges.
+WITH ci AS (
+  SELECT DISTINCT COALESCE(user_hash, 'sid:' || session_id) AS visitor,
+         (ts AT TIME ZONE 'Asia/Ho_Chi_Minh')::date AS day
+  FROM web_access_logs
+  WHERE event_type = 'checkin'
+    AND ts >= sqlc.arg('from_ts')::timestamptz
+    AND ts < sqlc.arg('to_ts')::timestamptz
+    AND (sqlc.narg('device')::text IS NULL OR device_type = sqlc.narg('device'))
+),
+runs AS (
+  SELECT visitor, count(*) AS len
+  FROM (SELECT visitor, day, day - (row_number() OVER (PARTITION BY visitor ORDER BY day))::int AS grp FROM ci) g
+  GROUP BY visitor, grp
+),
+best AS (SELECT visitor, max(len) AS len FROM runs GROUP BY visitor)
+SELECT
+  (SELECT count(*) FROM best)::bigint                       AS checkin_users,
+  COALESCE((SELECT avg(len) FROM best), 0)::float8          AS avg_streak,
+  (SELECT count(*) FROM web_access_logs
+    WHERE event_type = 'badge_earned'
+      AND ts >= sqlc.arg('from_ts')::timestamptz
+      AND ts < sqlc.arg('to_ts')::timestamptz
+      AND (sqlc.narg('device')::text IS NULL OR device_type = sqlc.narg('device')))::bigint AS badges_earned;
+
+-- name: OverviewCompletions :many
+-- Distinct visitors per completed setup step / FAQ.
+SELECT event_type::text AS event_type,
+       feature_target::text AS target,
+       count(DISTINCT COALESCE(user_hash, 'sid:' || session_id))::bigint AS users
+FROM web_access_logs
+WHERE event_type IN ('step_complete', 'faq_complete')
+  AND ts >= sqlc.arg('from_ts')::timestamptz
+  AND ts < sqlc.arg('to_ts')::timestamptz
+  AND (sqlc.narg('device')::text IS NULL OR device_type = sqlc.narg('device'))
+GROUP BY event_type, feature_target
+ORDER BY event_type DESC, feature_target;

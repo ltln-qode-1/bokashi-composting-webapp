@@ -21,6 +21,27 @@ export interface BundleResult<D> {
   upgradeRequired: boolean;
 }
 
+const isPositiveInt = (v: unknown): v is number => typeof v === "number" && Number.isInteger(v) && v >= 1;
+
+/** True only for a complete bundle: every required field present and well typed. */
+export function isValidBundle(b: unknown): b is ConfigBundle {
+  if (typeof b !== "object" || b === null) return false;
+  const o = b as Record<string, unknown>;
+  return (
+    isPositiveInt(o.version) &&
+    isPositiveInt(o.schemaVersion) &&
+    typeof o.minClientVersion === "string" &&
+    typeof o.content === "object" &&
+    o.content !== null &&
+    !Array.isArray(o.content)
+  );
+}
+
+/** A candidate activates only when it is valid and newer than the active bundle (or none is active). */
+export function shouldActivate(candidate: unknown, active: ConfigBundle | null): candidate is ConfigBundle {
+  return isValidBundle(candidate) && (!active || candidate.version > active.version);
+}
+
 function readCache(): Cached | null {
   try {
     const raw = window.localStorage.getItem(BUNDLE_STORAGE_KEY);
@@ -66,8 +87,9 @@ export async function loadBundle<D>(clientVersion: string, defaults: D): Promise
 
   const etag = res.headers.get("ETag");
   try {
-    const bundle = (await res.json()) as ConfigBundle;
-    if (etag) writeCache({ etag, bundle });
+    const bundle: unknown = await res.json();
+    if (!etag || !shouldActivate(bundle, cached?.bundle ?? null)) return fallback(false);
+    writeCache({ etag, bundle });
     return { bundle, source: "network", upgradeRequired: false };
   } catch {
     return fallback(false);

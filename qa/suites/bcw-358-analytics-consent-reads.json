@@ -36,8 +36,16 @@
             "tutorial": "$.tutorialId",
             "from": "$.from",
             "to": "$.to",
-            "steps": "$.steps.length"
+            "step_list": "$.steps"
           }
+        },
+        {
+          "kind": "action",
+          "op": "transform",
+          "intent": "count the funnel steps",
+          "from_capture": "step_list",
+          "expr": "length",
+          "capture": { "steps": "$" }
         },
         {
           "kind": "assert",
@@ -78,8 +86,16 @@
           "status": 200,
           "capture": {
             "dtutorial": "$.tutorialId",
-            "drows": "$.rows.length"
+            "row_list": "$.rows"
           }
+        },
+        {
+          "kind": "action",
+          "op": "transform",
+          "intent": "count the drop-off rows",
+          "from_capture": "row_list",
+          "expr": "length",
+          "capture": { "drows": "$" }
         },
         {
           "kind": "assert",

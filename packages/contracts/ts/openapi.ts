@@ -859,6 +859,859 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/content/bundle": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The published content bundle of a locale */
+        get: {
+            parameters: {
+                query?: {
+                    /**
+                     * @description Supported locale (en or vi); en when omitted. Anything else gets 400.
+                     * @default en
+                     */
+                    locale?: "en" | "vi";
+                };
+                header?: {
+                    "If-None-Match"?: string;
+                };
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description The bundle. */
+                200: {
+                    headers: {
+                        ETag?: string;
+                        "Cache-Control"?: string;
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ContentBundle"];
+                    };
+                };
+                /** @description Unchanged since If-None-Match. */
+                304: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description Unknown locale. */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description No bundle built for the locale yet. */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/content/tutorials": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Published tutorials */
+        get: {
+            parameters: {
+                query?: {
+                    /**
+                     * @description Supported locale (en or vi); en when omitted. Anything else gets 400.
+                     * @default en
+                     */
+                    locale?: "en" | "vi";
+                };
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Published items. */
+                200: {
+                    headers: {
+                        "Cache-Control"?: string;
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            items: components["schemas"]["ContentTutorial"][];
+                        };
+                    };
+                };
+                /** @description Unknown locale. */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/content/tutorials/{slug}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** One published tutorial */
+        get: {
+            parameters: {
+                query?: {
+                    /**
+                     * @description Supported locale (en or vi); en when omitted. Anything else gets 400.
+                     * @default en
+                     */
+                    locale?: "en" | "vi";
+                };
+                header?: never;
+                path: {
+                    slug: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description The published item. */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ContentTutorial"];
+                    };
+                };
+                /** @description Unknown locale. */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description Not found. */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/content/faqs": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Published faqs */
+        get: {
+            parameters: {
+                query?: {
+                    /**
+                     * @description Supported locale (en or vi); en when omitted. Anything else gets 400.
+                     * @default en
+                     */
+                    locale?: "en" | "vi";
+                };
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Published items. */
+                200: {
+                    headers: {
+                        "Cache-Control"?: string;
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            items: components["schemas"]["ContentFaq"][];
+                        };
+                    };
+                };
+                /** @description Unknown locale. */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/content/faqs/{slug}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** One published faq */
+        get: {
+            parameters: {
+                query?: {
+                    /**
+                     * @description Supported locale (en or vi); en when omitted. Anything else gets 400.
+                     * @default en
+                     */
+                    locale?: "en" | "vi";
+                };
+                header?: never;
+                path: {
+                    slug: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description The published item. */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ContentFaq"];
+                    };
+                };
+                /** @description Unknown locale. */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description Not found. */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/content-admin/{slug}/{id}/publish": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Publish a version of a tutorial or FAQ */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    slug: "tutorials" | "faqs";
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: {
+                content: {
+                    "application/json": components["schemas"]["ContentPublishRequest"];
+                };
+            };
+            responses: {
+                /** @description The published version. */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ContentPublishResult"];
+                    };
+                };
+                /** @description Unknown collection or document. */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description approval_required, or the version is already live. */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description validation_failed; the live document is unchanged. */
+                422: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                401: components["responses"]["Unauthorized"];
+                403: components["responses"]["Forbidden"];
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/content-admin/{slug}/{id}/unpublish": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Take the live version off the site */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    slug: "tutorials" | "faqs";
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description The version that was taken down. */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ContentPublishResult"];
+                    };
+                };
+                /** @description Unknown collection or document. */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description Nothing is published. */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                401: components["responses"]["Unauthorized"];
+                403: components["responses"]["Forbidden"];
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/content-admin/{slug}/{id}/approve": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Approve a version for publishing */
+        post: {
+            parameters: {
+                query?: never;
+                header?: {
+                    /** @description The contentHash the caller saw; a different current hash is 409 stale_draft. */
+                    "If-Match"?: string;
+                };
+                path: {
+                    slug: "tutorials" | "faqs";
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: {
+                content: {
+                    "application/json": components["schemas"]["ContentPublishRequest"];
+                };
+            };
+            responses: {
+                /** @description The approved version. */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ContentPublishResult"];
+                    };
+                };
+                /** @description Unknown collection or document. */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description self_approval, stale_draft or invalid_state. */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description validation_failed. */
+                422: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                401: components["responses"]["Unauthorized"];
+                403: components["responses"]["Forbidden"];
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/content-admin/{slug}/{id}/submit": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Submit a draft for review */
+        post: {
+            parameters: {
+                query?: never;
+                header?: {
+                    /** @description The contentHash the caller saw; a different current hash is 409 stale_draft. */
+                    "If-Match"?: string;
+                };
+                path: {
+                    slug: "tutorials" | "faqs";
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: {
+                content: {
+                    "application/json": components["schemas"]["ContentPublishRequest"];
+                };
+            };
+            responses: {
+                /** @description The version, now in_review. */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ContentPublishResult"];
+                    };
+                };
+                /** @description Unknown collection or document. */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description stale_draft or invalid_state. */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description validation_failed. */
+                422: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                401: components["responses"]["Unauthorized"];
+                403: components["responses"]["Forbidden"];
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/content-admin/{slug}/{id}/withdraw": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Withdraw a version from review */
+        post: {
+            parameters: {
+                query?: never;
+                header?: {
+                    /** @description The contentHash the caller saw; a different current hash is 409 stale_draft. */
+                    "If-Match"?: string;
+                };
+                path: {
+                    slug: "tutorials" | "faqs";
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: {
+                content: {
+                    "application/json": components["schemas"]["ContentPublishRequest"];
+                };
+            };
+            responses: {
+                /** @description The version, back to draft. */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ContentPublishResult"];
+                    };
+                };
+                /** @description Unknown collection or document. */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description stale_draft or invalid_state. */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description validation_failed. */
+                422: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                401: components["responses"]["Unauthorized"];
+                403: components["responses"]["Forbidden"];
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/content-admin/{slug}/{id}/draft": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Edit a draft or in-review version in place */
+        put: {
+            parameters: {
+                query?: {
+                    versionId?: number;
+                };
+                header?: {
+                    /** @description The contentHash the caller saw; a different current hash is 409 stale_draft. */
+                    "If-Match"?: string;
+                };
+                path: {
+                    slug: "tutorials" | "faqs";
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["ContentDraftBody"];
+                };
+            };
+            responses: {
+                /** @description The version, now a draft with its new contentHash. */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ContentPublishResult"];
+                    };
+                };
+                /** @description Unknown collection or document. */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description stale_draft or invalid_state. */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description validation_failed. */
+                422: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                401: components["responses"]["Unauthorized"];
+                403: components["responses"]["Forbidden"];
+            };
+        };
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/content-admin/{slug}/{id}/schedule": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Schedule a publish or unpublish */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    slug: "tutorials" | "faqs";
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["ContentScheduleRequest"];
+                };
+            };
+            responses: {
+                /** @description The pending schedule. */
+                201: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ContentScheduleResult"];
+                    };
+                };
+                /** @description Unknown collection, document or replaced schedule. */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description schedule_in_past or schedule_conflict. */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description validation_failed. */
+                422: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                401: components["responses"]["Unauthorized"];
+                403: components["responses"]["Forbidden"];
+            };
+        };
+        /** Cancel the pending schedule of one action */
+        delete: {
+            parameters: {
+                query: {
+                    action: "publish" | "unpublish";
+                };
+                header?: never;
+                path: {
+                    slug: "tutorials" | "faqs";
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description The cancelled schedule. */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ContentScheduleResult"];
+                    };
+                };
+                /** @description Nothing pending for that action. */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description validation_failed. */
+                422: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                401: components["responses"]["Unauthorized"];
+                403: components["responses"]["Forbidden"];
+            };
+        };
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/config/bundle": {
         parameters: {
             query?: never;
@@ -2469,6 +3322,76 @@ export interface paths {
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
+        ContentStep: {
+            [key: string]: unknown;
+        };
+        ContentTutorial: {
+            /** @description Stable id, also the {slug} in the URL (tut_<slug>). */
+            id: string;
+            versionNo: number;
+            title: string;
+            steps: components["schemas"]["ContentStep"][];
+            tagIds: string[];
+            prerequisiteTutorialIds: string[];
+        };
+        ContentFaq: {
+            /** @description Stable id, also the {slug} in the URL (faq_<slug>). */
+            id: string;
+            versionNo: number;
+            title: string;
+            body: string;
+            tagIds: string[];
+            relatedTutorialIds: string[];
+        };
+        ContentPublishRequest: {
+            /** @description Version number; the latest version when omitted. */
+            versionId?: number;
+        };
+        ContentPublishResult: {
+            /** @enum {string} */
+            slug: "tutorials" | "faqs";
+            id: string;
+            versionId: number;
+            /** @enum {string} */
+            status: "published" | "draft" | "approved" | "in_review";
+            /** @description sha256 of the version's content, set by the review routes. */
+            contentHash?: string;
+        };
+        /** @description The collection's content fields. A tutorial takes title, steps, tagIds and prerequisiteTutorialIds; an FAQ takes title, body, tagIds and relatedTutorialIds. */
+        ContentDraftBody: {
+            [key: string]: unknown;
+        };
+        ContentScheduleRequest: {
+            /** @enum {string} */
+            action: "publish" | "unpublish";
+            /**
+             * Format: date-time
+             * @description Absolute ISO 8601 UTC time.
+             */
+            at: string;
+            /** @description Publish only; the latest version when omitted. */
+            versionId?: number;
+            /** @description Id of the pending schedule of the same action to replace. */
+            replaceScheduleId?: number;
+        };
+        ContentScheduleResult: {
+            scheduleId: number;
+            /** @enum {string} */
+            slug: "tutorials" | "faqs";
+            id: string;
+            /** @enum {string} */
+            action: "publish" | "unpublish";
+            versionId?: number;
+            /** Format: date-time */
+            at: string;
+            /** @enum {string} */
+            status: "pending" | "cancelled";
+            replacedScheduleId?: number;
+        };
+        ContentBundle: {
+            tutorials: components["schemas"]["ContentTutorial"][];
+            faqs: components["schemas"]["ContentFaq"][];
+        };
         Error: {
             error: string;
         };

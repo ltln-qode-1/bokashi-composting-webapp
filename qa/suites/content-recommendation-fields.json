@@ -25,31 +25,38 @@
         {
           "kind": "action",
           "op": "api",
+          "intent": "read the seeded published tutorial to capture its id",
+          "method": "GET",
+          "api_path": "/api/content/tutorials/{{secret:QA_SEED_PUBLISHED_TUTORIAL_ID}}",
+          "capture": {
+            "prereq_id": "$.id"
+          }
+        },
+        {
+          "kind": "action",
+          "op": "transform",
+          "intent": "build the draft body with the prerequisite id",
+          "expr": "{title: \"QA RUN content-recommendation-fields recs edit\", steps: [{stepId: \"stp_1\", body: \"QA RUN content-recommendation-fields step\", retired: false}], tagIds: [\"tag_qa_one\"], prerequisiteTutorialIds: [$prereq]}",
+          "vars": {
+            "prereq": "prereq_id"
+          },
+          "capture": {
+            "draft_body": "$"
+          }
+        },
+        {
+          "kind": "action",
+          "op": "api",
           "intent": "set prerequisite and tag on the draft",
           "method": "PUT",
           "api_path": "/api/content-admin/tutorials/{{secret:QA_SEED_RECS_EDIT_TUTORIAL_ID}}/draft",
-          "body": {
-            "title": "QA RUN {{run_id}} recs edit",
-            "steps": [
-              {
-                "stepId": "stp_1",
-                "body": "QA RUN {{run_id}} step",
-                "retired": false
-              }
-            ],
-            "tagIds": [
-              "tag_qa_one"
-            ],
-            "prerequisiteTutorialIds": [
-              "{{secret:QA_SEED_PUBLISHED_TUTORIAL_ID}}"
-            ]
-          },
           "headers": {
             "Origin": "{{secret:QA_BASE_URL}}"
           },
           "capture": {
             "edit_status": "$.status"
-          }
+          },
+          "body_capture": "draft_body"
         },
         {
           "kind": "assert",
@@ -230,28 +237,35 @@
         {
           "kind": "action",
           "op": "api",
+          "intent": "read the seeded published tutorial to capture its id",
+          "method": "GET",
+          "api_path": "/api/content/tutorials/{{secret:QA_SEED_PUBLISHED_TUTORIAL_ID}}",
+          "capture": {
+            "prereq_id": "$.id"
+          }
+        },
+        {
+          "kind": "action",
+          "op": "transform",
+          "intent": "build the draft body with the prerequisite id",
+          "expr": "{title: \"QA RUN content-recommendation-fields recs publish\", steps: [{stepId: \"stp_1\", body: \"QA RUN content-recommendation-fields step\", retired: false}], tagIds: [\"tag_qa_two\"], prerequisiteTutorialIds: [$prereq]}",
+          "vars": {
+            "prereq": "prereq_id"
+          },
+          "capture": {
+            "pub_draft_body": "$"
+          }
+        },
+        {
+          "kind": "action",
+          "op": "api",
           "intent": "set prerequisite and tag on the draft",
           "method": "PUT",
           "api_path": "/api/content-admin/tutorials/{{secret:QA_SEED_RECS_PUB_TUTORIAL_ID}}/draft",
-          "body": {
-            "title": "QA RUN {{run_id}} recs publish",
-            "steps": [
-              {
-                "stepId": "stp_1",
-                "body": "QA RUN {{run_id}} step",
-                "retired": false
-              }
-            ],
-            "tagIds": [
-              "tag_qa_two"
-            ],
-            "prerequisiteTutorialIds": [
-              "{{secret:QA_SEED_PUBLISHED_TUTORIAL_ID}}"
-            ]
-          },
           "headers": {
             "Origin": "{{secret:QA_BASE_URL}}"
-          }
+          },
+          "body_capture": "pub_draft_body"
         }
       ],
       "steps": [

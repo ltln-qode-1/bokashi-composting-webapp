@@ -218,3 +218,9 @@ func gapCovered(in Input, last time.Time, gap int) bool {
 	}
 	return true
 }
+
+// LocalDay is the local calendar day (YYYY-MM-DD) of t under an account's zone
+// history, and the day basis used (account_tz or utc_fallback).
+func LocalDay(history []ZoneChange, t time.Time) (string, string) {
+	return dayOf(history, t)
+}

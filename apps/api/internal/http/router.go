@@ -17,6 +17,7 @@ import (
 	"github.com/ltln/bokashi-composting-webapp/apps/api/internal/auth"
 	"github.com/ltln/bokashi-composting-webapp/apps/api/internal/events"
 	"github.com/ltln/bokashi-composting-webapp/apps/api/internal/users"
+	"github.com/ltln/bokashi-composting-webapp/apps/api/internal/progress"
 )
 
 // NewRouter builds the HTTP handler for the API.
@@ -40,6 +41,7 @@ func NewRouter(d *app.Deps) http.Handler {
 		events.Register(api, d)
 		analytics.Register(api, d)
 		users.Register(api, d)
+		progress.Register(api, d)
 	})
 
 	r.NotFound(func(w http.ResponseWriter, _ *http.Request) {

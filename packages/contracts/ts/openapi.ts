@@ -192,6 +192,168 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/me/progress": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Learning progress, check-in streak and badges of the current user */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ProgressOverview"];
+                    };
+                };
+                401: components["responses"]["Unauthorized"];
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/me/progress/{item}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Record sub-steps done for one item
+         * @description Monotonic and idempotent: a value lower than the stored one is ignored.
+         *     Completing the last item of a group awards bin_ready or faq_explorer.
+         */
+        put: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    item: components["schemas"]["ProgressItemId"];
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": {
+                        substepsDone: number;
+                    };
+                };
+            };
+            responses: {
+                /** @description Stored progress for the item */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ItemProgress"];
+                    };
+                };
+                /** @description Missing or out-of-range substepsDone. */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                401: components["responses"]["Unauthorized"];
+                /** @description The account is disabled. */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description Unknown item. */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+            };
+        };
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/me/checkin": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Check in for today (Asia/Ho_Chi_Minh)
+         * @description Idempotent per calendar day; a repeat call changes nothing.
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Progress overview after the check-in */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ProgressOverview"];
+                    };
+                };
+                401: components["responses"]["Unauthorized"];
+                /** @description The account is disabled. */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/events": {
         parameters: {
             query?: never;
@@ -662,6 +824,28 @@ export interface components {
     schemas: {
         Error: {
             error: string;
+        };
+        /** @enum {string} */
+        ProgressItemId: "setup_1" | "setup_2" | "setup_3" | "faq_1" | "faq_2" | "faq_3" | "faq_4" | "faq_5";
+        /** @enum {string} */
+        BadgeId: "bin_ready" | "week_streak" | "faq_explorer" | "first_checkin";
+        ItemProgress: {
+            item: components["schemas"]["ProgressItemId"];
+            substepsDone: number;
+            completed: boolean;
+        };
+        ProgressOverview: {
+            items: components["schemas"]["ItemProgress"][];
+            streak: {
+                current: number;
+                best: number;
+                checkedInToday: boolean;
+            };
+            badges: {
+                badge: components["schemas"]["BadgeId"];
+                /** Format: date-time */
+                earnedAt: string;
+            }[];
         };
         /** @enum {string} */
         EventType: "page_view" | "switch_tab" | "view_3d_step" | "click_faq_3d" | "step_complete" | "faq_complete" | "checkin" | "badge_earned";

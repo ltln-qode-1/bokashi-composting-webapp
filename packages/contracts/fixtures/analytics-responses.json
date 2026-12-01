@@ -1,0 +1,32 @@
+{
+  "funnel": {
+    "tutorialId": "bokashi-setup",
+    "from": "2026-11-01",
+    "to": "2026-11-14",
+    "definitionVersion": 2,
+    "steps": [
+      { "stepIndex": 0, "entered": 200, "completed": 150, "conversion": 0.75 },
+      { "stepIndex": 1, "entered": 150, "completed": 90, "conversion": 0.6 },
+      { "stepIndex": 2, "entered": 90, "completed": 45, "conversion": 0.5 },
+      { "stepIndex": 3, "entered": 0, "completed": 0, "conversion": null }
+    ]
+  },
+  "dropoff": {
+    "tutorialId": "bokashi-setup",
+    "from": "2026-11-01",
+    "to": "2026-11-14",
+    "definitionVersion": 2,
+    "rows": [
+      { "fromStep": 0, "toStep": 1, "fromUsers": 200, "toUsers": 150, "dropOffUsers": 50, "conversionRate": 0.75 },
+      { "fromStep": 1, "toStep": 2, "fromUsers": 150, "toUsers": 90, "dropOffUsers": 60, "conversionRate": 0.6 },
+      { "fromStep": 2, "toStep": 3, "fromUsers": 0, "toUsers": 0, "dropOffUsers": 0, "conversionRate": null }
+    ]
+  },
+  "segments": {
+    "day": "2026-11-14",
+    "segmentRuleVersion": 1,
+    "counts": { "new": 40, "activated": 25, "engaged": 18, "power": 6, "at_risk": 12, "dormant": 30, "churned": 9 },
+    "dayBasisCounts": { "account_tz": 120, "utc_fallback": 20 },
+    "computedAt": "2026-11-15T01:30:00Z"
+  }
+}

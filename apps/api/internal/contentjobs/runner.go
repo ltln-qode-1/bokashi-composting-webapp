@@ -31,6 +31,11 @@ type Publisher interface {
 	PublishDue(ctx context.Context, now time.Time) (int, error)
 }
 
+// ScheduledRunner runs the jobs of content_schedule that are due.
+type ScheduledRunner interface {
+	RunDue(ctx context.Context, now time.Time) (int, error)
+}
+
 // Bundler rebuilds the delivery bundle once, after content may have changed.
 type Bundler interface {
 	RebuildOnce(ctx context.Context) error
@@ -40,6 +45,8 @@ type Bundler interface {
 type Runner struct {
 	Pool       Pool
 	Publishers map[string]Publisher
+	// Scheduled runs the publishContent jobs as their scheduling users.
+	Scheduled ScheduledRunner
 	Bundler    Bundler
 	Log        *slog.Logger
 	Interval   time.Duration
@@ -83,6 +90,14 @@ func (r *Runner) RunOnce(ctx context.Context) (int, error) {
 		}
 		if n > 0 {
 			r.logger().InfoContext(ctx, "content published", "kind", name, "count", n)
+		}
+		published += n
+	}
+	if r.Scheduled != nil {
+		n, err := r.Scheduled.RunDue(ctx, r.now())
+		if err != nil {
+			r.logger().ErrorContext(ctx, "content scheduled jobs", "err", err)
+			errs = append(errs, err)
 		}
 		published += n
 	}

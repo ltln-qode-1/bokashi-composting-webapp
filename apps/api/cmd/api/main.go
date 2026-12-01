@@ -34,6 +34,7 @@ import (
 	"github.com/ltln/bokashi-composting-webapp/apps/api/internal/consentjobs"
 	"github.com/ltln/bokashi-composting-webapp/apps/api/internal/contentbundle"
 	"github.com/ltln/bokashi-composting-webapp/apps/api/internal/contentjobs"
+	"github.com/ltln/bokashi-composting-webapp/apps/api/internal/contentpublish"
 	apihttp "github.com/ltln/bokashi-composting-webapp/apps/api/internal/http"
 	"github.com/ltln/bokashi-composting-webapp/apps/api/internal/ruleworker"
 	"github.com/ltln/bokashi-composting-webapp/apps/api/internal/rolluphealth"
@@ -130,6 +131,10 @@ func serve(ctx context.Context, cfg config.Config, log *slog.Logger) error {
 			Publishers: map[string]contentjobs.Publisher{
 				"tutorial": tutorials.PgStore{DB: pool},
 				"faq":      faqs.PgStore{DB: pool},
+			},
+			Scheduled: &contentjobs.PublishContent{
+				Jobs: contentjobs.PgJobStore{DB: pool}, Roles: contentjobs.PgJobStore{DB: pool},
+				Service: contentpublish.PgService{DB: pool}, Log: log,
 			},
 			Bundler: contentjobs.BundleRebuild{Worker: bundleWorker},
 		}).Run(ctx)

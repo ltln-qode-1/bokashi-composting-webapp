@@ -11,7 +11,8 @@ const (
 	defaultWatchEvery   = 60 * time.Second
 	defaultOverdueAfter = 5 * time.Minute
 	// ScheduledActionPrefix starts the audit action of a scheduled (system)
-	// run; the watchdog alerts on such rows with outcome denied.
+	// run; the watchdog alerts on such rows with outcome denied, whether the
+	// run had no usable identity or the scheduling user lost the publish role.
 	ScheduledActionPrefix = "scheduled"
 )
 
@@ -24,7 +25,7 @@ var overdueTables = map[string]string{
 }
 
 const deniedSQL = `SELECT audit_id, occurred_at, action FROM audit_log
-	WHERE outcome = 'denied' AND actor_id IS NULL AND action LIKE $1 AND occurred_at >= $2`
+	WHERE outcome = 'denied' AND action LIKE $1 AND occurred_at >= $2`
 
 // Watchdog logs an alert once per key for a scheduled version that is overdue
 // and once per audit row for a denied scheduled run. Alerts carry identifiers

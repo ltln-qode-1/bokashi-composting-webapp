@@ -5,6 +5,7 @@
 //	api migrate [up]    apply all pending goose migrations
 //	api migrate down    roll back the latest migration
 //	api migrate status  print migration status
+//	api qa-mint EMAIL   print a new session id for a qa+* user (QA sign-in)
 package main
 
 import (
@@ -53,8 +54,10 @@ func main() {
 		err = serve(ctx, cfg, log)
 	case "migrate":
 		err = migrate(ctx, cfg, log, args)
+	case "qa-mint":
+		err = qaMint(ctx, cfg, os.Stdout, args)
 	default:
-		err = fmt.Errorf("unknown command %q (want serve | migrate)", cmd)
+		err = fmt.Errorf("unknown command %q (want serve | migrate | qa-mint)", cmd)
 	}
 	if err != nil {
 		log.Error("fatal", "cmd", cmd, "err", err)

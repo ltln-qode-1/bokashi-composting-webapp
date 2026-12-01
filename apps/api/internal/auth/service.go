@@ -336,6 +336,12 @@ func (s *service) clearCookie(w http.ResponseWriter, name, path string) {
 	})
 }
 
+// NewSessionID returns a fresh session id, as issued at login.
+func NewSessionID() (string, error) { return randomToken() }
+
+// SessionTTL is how long a session lives.
+const SessionTTL = sessionTTL
+
 // randomToken returns 32 random bytes, base64url without padding.
 func randomToken() (string, error) {
 	b := make([]byte, 32)

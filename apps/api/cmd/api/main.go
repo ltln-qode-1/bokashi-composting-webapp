@@ -35,16 +35,16 @@ import (
 	"github.com/ltln/bokashi-composting-webapp/apps/api/internal/contentbundle"
 	"github.com/ltln/bokashi-composting-webapp/apps/api/internal/contentjobs"
 	"github.com/ltln/bokashi-composting-webapp/apps/api/internal/contentpublish"
-	"github.com/ltln/bokashi-composting-webapp/apps/api/internal/faqs"
 	apihttp "github.com/ltln/bokashi-composting-webapp/apps/api/internal/http"
 	"github.com/ltln/bokashi-composting-webapp/apps/api/internal/ruleworker"
 	"github.com/ltln/bokashi-composting-webapp/apps/api/internal/rolluphealth"
 	"github.com/ltln/bokashi-composting-webapp/apps/api/internal/store"
-	"github.com/ltln/bokashi-composting-webapp/apps/api/internal/tutorials"
 	"github.com/ltln/bokashi-composting-webapp/apps/api/internal/funnelrollup"
 	"github.com/ltln/bokashi-composting-webapp/apps/api/internal/partitions"
 	"github.com/ltln/bokashi-composting-webapp/apps/api/internal/segmentdaily"
 	"github.com/ltln/bokashi-composting-webapp/apps/api/internal/streakclose"
+	"github.com/ltln/bokashi-composting-webapp/apps/api/internal/faqs"
+	"github.com/ltln/bokashi-composting-webapp/apps/api/internal/tutorials"
 )
 
 func main() {

@@ -32,6 +32,7 @@ import (
 	"github.com/ltln/bokashi-composting-webapp/apps/api/internal/consentjobs"
 	apihttp "github.com/ltln/bokashi-composting-webapp/apps/api/internal/http"
 	"github.com/ltln/bokashi-composting-webapp/apps/api/internal/ruleworker"
+	"github.com/ltln/bokashi-composting-webapp/apps/api/internal/rolluphealth"
 	"github.com/ltln/bokashi-composting-webapp/apps/api/internal/store"
 	"github.com/ltln/bokashi-composting-webapp/apps/api/internal/funnelrollup"
 	"github.com/ltln/bokashi-composting-webapp/apps/api/internal/partitions"
@@ -104,6 +105,14 @@ func serve(ctx context.Context, cfg config.Config, log *slog.Logger) error {
 		go (&segmentdaily.Job{
 			Pool: pool, Log: log, Hour: cfg.SegmentDailyHour, Minute: cfg.SegmentDailyMinute,
 		}).Run(ctx)
+		deps.RollupHealth = &rolluphealth.Monitor{
+			Pool: pool, Log: log, Alerter: rolluphealth.NoopAlerter{},
+			Policy: rolluphealth.Policy{
+				Interval: cfg.RollupHealthExpected, Grace: cfg.RollupHealthGrace, Since: time.Now().UTC(),
+			},
+			Every: cfg.RollupHealthEvery, RunningTimeout: cfg.RollupHealthRunningTimeout,
+		}
+		go deps.RollupHealth.Run(ctx)
 		go (&ruleworker.Worker{Pool: pool, Log: log}).Run(ctx)
 	} else {
 		log.Warn("DATABASE_URL not set; serving without a database")

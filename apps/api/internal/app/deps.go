@@ -8,6 +8,7 @@ import (
 	"github.com/jackc/pgx/v5/pgxpool"
 
 	"github.com/ltln/bokashi-composting-webapp/apps/api/internal/config"
+	"github.com/ltln/bokashi-composting-webapp/apps/api/internal/rolluphealth"
 	"github.com/ltln/bokashi-composting-webapp/apps/api/internal/store"
 )
 
@@ -20,4 +21,7 @@ type Deps struct {
 	// database must check and fail with 503.
 	DB      *pgxpool.Pool
 	Queries *store.Queries
+
+	// RollupHealth is nil without a database.
+	RollupHealth *rolluphealth.Monitor
 }

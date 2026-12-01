@@ -54,6 +54,16 @@ type Config struct {
 	SegmentDailyHour   int // SEGMENT_DAILY_AT (HH:MM, UTC), default 03:30
 	SegmentDailyMinute int
 
+	// RollupHealthEvery is how often the rollup health check runs.
+	RollupHealthEvery time.Duration // ROLLUP_HEALTH_CHECK_INTERVAL, default 5m
+	// RollupHealthExpected is how often each rollup job should succeed.
+	RollupHealthExpected time.Duration // ROLLUP_HEALTH_EXPECTED_INTERVAL, default 24h
+	// RollupHealthGrace is added to the expected interval before a job is stale.
+	RollupHealthGrace time.Duration // ROLLUP_HEALTH_GRACE, default 24h
+	// RollupHealthRunningTimeout is how long a running row may last before the
+	// check marks it failed.
+	RollupHealthRunningTimeout time.Duration // ROLLUP_HEALTH_RUNNING_TIMEOUT, default 1h
+
 	// BundlePollFloor is the minimum gap between two bundle fetches per client.
 	BundlePollFloor time.Duration // BUNDLE_POLL_FLOOR, default 1h
 }
@@ -100,6 +110,10 @@ func Load() (Config, error) {
 		}
 		c.SegmentDailyHour, c.SegmentDailyMinute = t.Hour(), t.Minute()
 	}
+	c.RollupHealthEvery = getenvDuration("ROLLUP_HEALTH_CHECK_INTERVAL", 5*time.Minute)
+	c.RollupHealthExpected = getenvDuration("ROLLUP_HEALTH_EXPECTED_INTERVAL", 24*time.Hour)
+	c.RollupHealthGrace = getenvDuration("ROLLUP_HEALTH_GRACE", 24*time.Hour)
+	c.RollupHealthRunningTimeout = getenvDuration("ROLLUP_HEALTH_RUNNING_TIMEOUT", time.Hour)
 	if err := c.LogLevel.UnmarshalText([]byte(getenv("LOG_LEVEL", "info"))); err != nil {
 		return Config{}, fmt.Errorf("LOG_LEVEL: %w", err)
 	}
@@ -118,6 +132,15 @@ func getenv(key, def string) string {
 func getenvInt(key string, def, min int) int {
 	if n, err := strconv.Atoi(getenv(key, "")); err == nil && n >= min {
 		return n
+	}
+	return def
+}
+
+// getenvDuration reads a positive duration, falling back to def when the
+// variable is unset, malformed or not positive.
+func getenvDuration(key string, def time.Duration) time.Duration {
+	if d, err := time.ParseDuration(getenv(key, "")); err == nil && d > 0 {
+		return d
 	}
 	return def
 }

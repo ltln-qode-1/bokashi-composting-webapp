@@ -785,6 +785,26 @@ export interface paths {
                         "application/json": components["schemas"]["Error"];
                     };
                 };
+                /** @description Over 120 requests in the current 60 s window ("rate_limited"). */
+                429: {
+                    headers: {
+                        "Retry-After"?: number;
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description Store or rule-worker intake database unavailable. */
+                503: {
+                    headers: {
+                        "Retry-After"?: number;
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
             };
         };
         delete?: never;
@@ -2132,12 +2152,15 @@ export interface components {
         IngestItemResult: {
             index: number;
             eventId?: string;
-            /** @description The HTTP status the item earned on its own (202, 403, 422 or 503). */
+            /** @description The HTTP status the item earned on its own (202 stored, 200 duplicate, 403, 409, 422 or 503). */
             status: number;
             /** @enum {string} */
-            code: "accepted" | "invalid_envelope" | "user_mismatch" | "consent_required" | "event_ts_out_of_range" | "consent_unavailable";
+            code: "accepted" | "duplicate" | "event_id_conflict" | "invalid_envelope" | "user_mismatch" | "consent_required" | "event_ts_out_of_range" | "consent_unavailable";
             /** @description Violated envelope fields, set with invalid_envelope. */
             fields?: string[];
+            /** @description Set with accepted or duplicate when the event is stored but not yet
+             *     handed to the rule worker. Resend the same event to retry. */
+            enqueue_pending?: boolean;
         };
         IngestResults: {
             results: components["schemas"]["IngestItemResult"][];

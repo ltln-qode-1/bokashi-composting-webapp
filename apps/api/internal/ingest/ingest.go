@@ -5,11 +5,14 @@ import (
 	"encoding/json"
 	"errors"
 	"log/slog"
+	"math"
 	"net/http"
+	"strconv"
 	"strings"
 	"time"
 
 	"github.com/go-chi/chi/v5"
+	"github.com/google/uuid"
 
 	"github.com/ltln/bokashi-composting-webapp/apps/api/internal/app"
 	"github.com/ltln/bokashi-composting-webapp/apps/api/internal/auth"
@@ -38,6 +41,9 @@ const (
 	CodeConsentRequired   = "consent_required"
 	CodeEventTSOutOfRange = "event_ts_out_of_range"
 	CodeConsentUnreadable = "consent_unavailable"
+	CodeDuplicate         = "duplicate"
+	CodeEventIDConflict   = "event_id_conflict"
+	CodeRateLimited       = "rate_limited"
 )
 
 // IngestItem is one request item: the envelope fields plus the userId the
@@ -56,6 +62,9 @@ type ItemResult struct {
 	Status  int      `json:"status"`
 	Code    string   `json:"code"`
 	Fields  []string `json:"fields,omitempty"`
+	// EnqueuePending is set when the event is stored but not yet handed to the
+	// rule worker; resending the same event retries the hand-over.
+	EnqueuePending bool `json:"enqueue_pending,omitempty"`
 }
 
 // IngestResponse is the POST /api/v1/events response body.
@@ -69,6 +78,9 @@ type ConsentGate func(ctx context.Context, userID, purpose string) (bool, error)
 // Ingest serves POST /api/v1/events up to the write step.
 type Ingest struct {
 	Consent ConsentGate // nil means no database: answer 503
+	Store   EventWriter // nil means no database: answer 503
+	Queue   Enqueuer
+	Limiter Limiter
 	Now     func() time.Time
 	Log     *slog.Logger
 }
@@ -97,8 +109,21 @@ func (h *Ingest) serve(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusUnauthorized, "unauthenticated")
 		return
 	}
-	if h.Consent == nil {
+	if h.Consent == nil || h.Store == nil || h.Queue == nil || h.Limiter == nil {
 		writeError(w, http.StatusServiceUnavailable, "database unavailable")
+		return
+	}
+	now := h.Now()
+	allowed, wait, err := h.Limiter.Allow(r.Context(), "ingest:"+u.ID.String(), now)
+	if err != nil {
+		h.Log.ErrorContext(r.Context(), "ingest rate limit", "err", err)
+		w.Header().Set("Retry-After", "1")
+		writeError(w, http.StatusServiceUnavailable, "storage_unavailable")
+		return
+	}
+	if !allowed {
+		w.Header().Set("Retry-After", strconv.Itoa(int(math.Ceil(wait.Seconds()))))
+		writeError(w, http.StatusTooManyRequests, CodeRateLimited)
 		return
 	}
 
@@ -121,28 +146,61 @@ func (h *Ingest) serve(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	now := h.Now()
 	userID := u.ID.String()
 	granted := map[string]bool{}
 	results := make([]ItemResult, len(body.Events))
 	for i, raw := range body.Events {
-		res, err := h.check(r.Context(), raw, userID, now, granted)
+		res, item, err := h.check(r.Context(), raw, userID, now, granted)
 		res.Index = i
 		if err != nil {
 			h.Log.ErrorContext(r.Context(), "ingest consent read", "err", err)
 			res.Status, res.Code = http.StatusServiceUnavailable, CodeConsentUnreadable
+		} else if res.Status == http.StatusAccepted {
+			var werr error
+			if res, werr = h.write(r.Context(), res, item, userID); werr != nil {
+				// Items before this one are stored; resending the batch finds
+				// them as duplicates, so nothing reported as accepted is lost.
+				h.Log.ErrorContext(r.Context(), "ingest store write", "err", werr)
+				w.Header().Set("Retry-After", "1")
+				writeError(w, http.StatusServiceUnavailable, "storage_unavailable")
+				return
+			}
 		}
 		results[i] = res
 	}
 	writeJSON(w, http.StatusOK, IngestResponse{Results: results})
 }
 
+// write stores an accepted item and hands only a newly stored event to the rule
+// worker. A duplicate is handed over again too: the intake dedups on the event,
+// so that only creates a job when the earlier hand-over never happened. An
+// error is returned only when the store itself fails.
+func (h *Ingest) write(ctx context.Context, res ItemResult, item IngestItem, userID string) (ItemResult, error) {
+	out, err := h.Store.Write(ctx, userID, item.Env)
+	if err != nil {
+		return res, err
+	}
+	if out == Conflict {
+		res.Status, res.Code = http.StatusConflict, CodeEventIDConflict
+		return res, nil
+	}
+	if out == Duplicate {
+		res.Status, res.Code = http.StatusOK, CodeDuplicate
+	}
+	id, _ := uuid.Parse(item.Env.EventID)
+	if _, qerr := h.Queue(ctx, userID, id, item.Env.OccurredAt.UTC().Truncate(time.Microsecond)); qerr != nil {
+		h.Log.ErrorContext(ctx, "ingest enqueue", "err", qerr, "eventId", item.Env.EventID)
+		res.EnqueuePending = true
+	}
+	return res, nil
+}
+
 // check runs every per-item rule in order: envelope, user, timestamp window,
 // consent. granted caches the consent read for the length of one request.
-func (h *Ingest) check(ctx context.Context, raw json.RawMessage, userID string, now time.Time, granted map[string]bool) (ItemResult, error) {
+func (h *Ingest) check(ctx context.Context, raw json.RawMessage, userID string, now time.Time, granted map[string]bool) (ItemResult, IngestItem, error) {
 	item, fields := parseItem(raw)
 	if len(fields) > 0 {
-		return ItemResult{Status: http.StatusUnprocessableEntity, Code: CodeInvalidEnvelope, Fields: fields}, nil
+		return ItemResult{Status: http.StatusUnprocessableEntity, Code: CodeInvalidEnvelope, Fields: fields}, item, nil
 	}
 	res := ItemResult{EventID: item.Env.EventID}
 	switch {
@@ -157,7 +215,7 @@ func (h *Ingest) check(ctx context.Context, raw json.RawMessage, userID string, 
 		if !seen {
 			var err error
 			if ok, err = h.Consent(ctx, userID, consentPurpose); err != nil {
-				return res, err
+				return res, item, err
 			}
 			granted[userID] = ok
 		}
@@ -167,7 +225,7 @@ func (h *Ingest) check(ctx context.Context, raw json.RawMessage, userID string, 
 			res.Status, res.Code = http.StatusForbidden, CodeConsentRequired
 		}
 	}
-	return res, nil
+	return res, item, nil
 }
 
 // parseItem splits userId off an item and validates the rest as an envelope.
@@ -215,6 +273,10 @@ func newIngest(d *app.Deps) *Ingest {
 	if h.Log == nil {
 		h.Log = slog.Default()
 	}
+	if d.DB != nil {
+		st := pgStore{pool: d.DB}
+		h.Store, h.Limiter, h.Queue = st, st, pgEnqueue(d.DB)
+	}
 	if d.Queries != nil {
 		q := d.Queries
 		h.Consent = func(ctx context.Context, userID, purpose string) (bool, error) {
@@ -225,8 +287,8 @@ func newIngest(d *app.Deps) *Ingest {
 }
 
 // Register mounts POST /v1/events on r, which is the /api sub-router. The route
-// answers its own 401 ("unauthenticated") and is mounted without the rate
-// limiter: part B (BCW-239) owns the write path.
+// answers its own 401 ("unauthenticated") and is mounted without the shared
+// rate limiter: it applies its own per-user limit of RateLimit per RateWindow.
 func Register(r chi.Router, d *app.Deps) {
 	r.Post("/v1/events", newIngest(d).serve)
 }

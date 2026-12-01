@@ -24,8 +24,11 @@ var (
 
 func ingestHandler(grant bool, reads *int) http.Handler {
 	h := &Ingest{
-		Now: func() time.Time { return ingestNow },
-		Log: slog.New(slog.NewTextHandler(io.Discard, nil)),
+		Now:     func() time.Time { return ingestNow },
+		Log:     slog.New(slog.NewTextHandler(io.Discard, nil)),
+		Store:   &fakeStore{},
+		Queue:   (&fakeQueue{}).enqueue,
+		Limiter: &fakeLimiter{limit: RateLimit},
 		Consent: func(context.Context, string, string) (bool, error) {
 			*reads++
 			return grant, nil

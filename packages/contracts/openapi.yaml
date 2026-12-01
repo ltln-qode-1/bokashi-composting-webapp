@@ -305,10 +305,15 @@ components:
         eventId: { type: string }
         status:
           type: integer
-          description: The HTTP status the item earned on its own (202, 403, 422 or 503).
+          description: The HTTP status the item earned on its own (202 stored, 200 duplicate, 403, 409, 422 or 503).
         code:
           type: string
-          enum: [accepted, invalid_envelope, user_mismatch, consent_required, event_ts_out_of_range, consent_unavailable]
+          enum: [accepted, duplicate, event_id_conflict, invalid_envelope, user_mismatch, consent_required, event_ts_out_of_range, consent_unavailable]
+        enqueue_pending:
+          type: boolean
+          description: >
+            Set with accepted or duplicate when the event is stored but not yet
+            handed to the rule worker. Resend the same event to retry.
         fields:
           type: array
           items: { type: string }
@@ -997,7 +1002,16 @@ paths:
         occurredAt within the previous UTC month through now, and the
         analytics consent gate (step_* events skip the consent read). Items
         are judged independently; the response lists one result per item and
-        nothing is stored by this endpoint yet.
+        every item that passes is stored idempotently in event_store.
+        Part B: a retry with the same eventId, timestamp and payload is
+        answered with code duplicate and no second row; the same eventId with
+        a different timestamp or payload is code event_id_conflict (status
+        409). Only newly stored events are handed to the rule worker (a
+        duplicate re-hands over only if the earlier hand-over never happened;
+        a failed hand-over sets enqueue_pending). Each user may make 120
+        requests per fixed 60 s window; the next one is 429 rate_limited with
+        Retry-After. If the store is unavailable the whole request is 503 with
+        Retry-After; items stored before the failure are duplicates on resend.
       requestBody:
         required: true
         content:
@@ -1021,6 +1035,20 @@ paths:
               schema: { $ref: "#/components/schemas/Error" }
         "413":
           description: More than 100 items or a body over 256 KiB.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Error" }
+        "429":
+          description: Over 120 requests in the current 60 s window ("rate_limited").
+          headers:
+            Retry-After: { schema: { type: integer }, description: Seconds until the window ends. }
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Error" }
+        "503":
+          description: Store or rule-worker intake database unavailable.
+          headers:
+            Retry-After: { schema: { type: integer } }
           content:
             application/json:
               schema: { $ref: "#/components/schemas/Error" }

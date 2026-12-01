@@ -1,0 +1,267 @@
+{
+  "_about": "Epic BCW-65 event store, reached through POST /api/v1/events. Complements bcw-101-event-ingestion (malformed items, mixed batches, empty batch) with other observable behavior: the signed-out 401, the 100-item batch cap, and the invalid_envelope result naming the missing userId field. The consent gate and accepted/duplicate counts need userId equal to the session user, which no API exposes and the suite may not read from the database, so they cannot be driven here.",
+  "schema_version": "1.1.0",
+  "run_id": "bcw-327-event-store-ingest-shape",
+  "config": {
+    "base_url": "http://localhost:3000",
+    "parallelism": 1,
+    "video": "fail",
+    "default_timeout_ms": 15000
+  },
+  "namespace": {
+    "run_id": "bcw-327-event-store-ingest-shape",
+    "email": "qa+bcw-327-event-store-ingest-shape@example.com",
+    "tag": "QA RUN bcw-327-event-store-ingest-shape"
+  },
+  "scenarios": [
+    {
+      "name": "A signed-out caller cannot post events",
+      "tags": [
+        "events",
+        "api",
+        "auth"
+      ],
+      "steps": [
+        {
+          "kind": "action",
+          "op": "api",
+          "intent": "post one event without a session",
+          "method": "POST",
+          "api_path": "/api/v1/events",
+          "body": {
+            "events": [
+              {
+                "schemaVersion": "1",
+                "eventId": "00000000-0000-4000-8000-0000000003a1",
+                "eventName": "step_complete",
+                "featureTarget": "3D_Setup_Layer1",
+                "occurredAt": "2026-12-01T03:00:00Z",
+                "timezone": "UTC",
+                "sessionId": "qa-bcw-327-session",
+                "userId": "00000000-0000-4000-8000-0000000003b1"
+              }
+            ]
+          },
+          "status": 401,
+          "capture": {
+            "err": "$.error"
+          }
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "the refusal says the caller is unauthenticated",
+          "expected": {
+            "kind": "capture_equals",
+            "capture_name": "err",
+            "value": "unauthenticated"
+          }
+        }
+      ]
+    },
+    {
+      "name": "A batch over the 100-item cap is refused as a whole",
+      "tags": [
+        "events",
+        "api",
+        "validation"
+      ],
+      "session": true,
+      "steps": [
+        {
+          "kind": "action",
+          "op": "api",
+          "intent": "post 101 items so the batch cap trips before any item is judged",
+          "method": "POST",
+          "api_path": "/api/v1/events",
+          "body": {
+            "events": [
+              {},
+              {},
+              {},
+              {},
+              {},
+              {},
+              {},
+              {},
+              {},
+              {},
+              {},
+              {},
+              {},
+              {},
+              {},
+              {},
+              {},
+              {},
+              {},
+              {},
+              {},
+              {},
+              {},
+              {},
+              {},
+              {},
+              {},
+              {},
+              {},
+              {},
+              {},
+              {},
+              {},
+              {},
+              {},
+              {},
+              {},
+              {},
+              {},
+              {},
+              {},
+              {},
+              {},
+              {},
+              {},
+              {},
+              {},
+              {},
+              {},
+              {},
+              {},
+              {},
+              {},
+              {},
+              {},
+              {},
+              {},
+              {},
+              {},
+              {},
+              {},
+              {},
+              {},
+              {},
+              {},
+              {},
+              {},
+              {},
+              {},
+              {},
+              {},
+              {},
+              {},
+              {},
+              {},
+              {},
+              {},
+              {},
+              {},
+              {},
+              {},
+              {},
+              {},
+              {},
+              {},
+              {},
+              {},
+              {},
+              {},
+              {},
+              {},
+              {},
+              {},
+              {},
+              {},
+              {},
+              {},
+              {},
+              {},
+              {},
+              {}
+            ]
+          },
+          "status": 413,
+          "capture": {
+            "err": "$.error"
+          }
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "the refusal names the oversize payload",
+          "expected": {
+            "kind": "capture_equals",
+            "capture_name": "err",
+            "value": "payload_too_large"
+          }
+        }
+      ]
+    },
+    {
+      "name": "An item without userId is reported with the field named",
+      "tags": [
+        "events",
+        "api",
+        "validation"
+      ],
+      "session": true,
+      "steps": [
+        {
+          "kind": "action",
+          "op": "api",
+          "intent": "post an otherwise valid envelope that omits userId",
+          "method": "POST",
+          "api_path": "/api/v1/events",
+          "body": {
+            "events": [
+              {
+                "schemaVersion": "1",
+                "eventId": "00000000-0000-4000-8000-0000000003a1",
+                "eventName": "step_complete",
+                "featureTarget": "3D_Setup_Layer1",
+                "occurredAt": "2026-12-01T03:00:00Z",
+                "timezone": "UTC",
+                "sessionId": "qa-bcw-327-session"
+              }
+            ]
+          },
+          "status": 200,
+          "capture": {
+            "code": "$.results[0].code",
+            "st": "$.results[0].status",
+            "field": "$.results[0].fields[0]"
+          }
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "the item is an invalid envelope",
+          "expected": {
+            "kind": "capture_equals",
+            "capture_name": "code",
+            "value": "invalid_envelope"
+          }
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "the item earned 422",
+          "expected": {
+            "kind": "capture_equals",
+            "capture_name": "st",
+            "value": "422"
+          }
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "the violated field is userId",
+          "expected": {
+            "kind": "capture_equals",
+            "capture_name": "field",
+            "value": "userId"
+          }
+        }
+      ]
+    }
+  ]
+}

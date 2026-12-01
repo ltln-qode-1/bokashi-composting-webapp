@@ -1,0 +1,92 @@
+# The five long-running processes of the content-publishing stack, one service each.
+# Layer it over the production stack: compose -f compose.yml -f processes.yml up -d
+#
+# Stack mapping (the research assumed Payload/BullMQ/Redis; this repo is Next.js + Go + Postgres):
+#   api        Go HTTP API                      (api serve)
+#   admin      Next.js app serving /admin       (bokashi-web image)
+#   runner     content-publish queue runner     (api jobs run --queue content-publish --limit 50)
+#   worker     queue consumer                   (api worker)
+#   scheduler  in-process schedules, one leader at a time via a Postgres advisory lock (api scheduler)
+#
+# The runner, worker and scheduler are separate long-running containers, never started from the
+# request-serving processes. Dependency versions come from the committed lockfiles (go.sum,
+# pnpm-lock.yaml); nothing is pinned here. Every value comes from the environment, none is set here.
+
+x-logging: &logging
+  driver: json-file
+  options:
+    max-size: "10m"
+    max-file: "3"
+
+x-process-env: &process-env
+  DATABASE_URL: postgres://${POSTGRES_USER:?set POSTGRES_USER}:${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD}@db:5432/${POSTGRES_DB:?set POSTGRES_DB}?sslmode=disable
+  SESSION_SECRET: ${SESSION_SECRET:?set SESSION_SECRET}
+  USER_HASH_SECRET: ${USER_HASH_SECRET:?set USER_HASH_SECRET}
+  GOOGLE_CLIENT_ID: ${GOOGLE_CLIENT_ID:-}
+  GOOGLE_CLIENT_SECRET: ${GOOGLE_CLIENT_SECRET:-}
+  APP_ORIGIN: ${APP_ORIGIN:-}
+  OAUTH_REDIRECT_URL: ${OAUTH_REDIRECT_URL:-}
+  LOG_LEVEL: ${LOG_LEVEL:-info}
+  NOTIFY_PROVIDER: ${NOTIFY_PROVIDER:-noop}
+  NOVU_API_URL: ${NOVU_API_URL:-}
+  NOVU_API_KEY: ${NOVU_API_KEY:-}
+  NOVU_WORKFLOW_ID: ${NOVU_WORKFLOW_ID:-}
+
+services:
+  api:
+    image: ghcr.io/ltln/bokashi-api:${API_TAG:-latest}
+    command: ["serve"]
+    restart: unless-stopped
+    environment:
+      <<: *process-env
+      PORT: "8080"
+    depends_on:
+      db:
+        condition: service_healthy
+    networks: [internal]
+    logging: *logging
+
+  admin:
+    image: ghcr.io/ltln/bokashi-web:${WEB_TAG:-latest}
+    restart: unless-stopped
+    environment:
+      API_INTERNAL_URL: http://api:8080
+    depends_on:
+      - api
+    ports:
+      - "127.0.0.1:3100:3000"
+    networks: [internal]
+    logging: *logging
+
+  runner:
+    image: ghcr.io/ltln/bokashi-api:${API_TAG:-latest}
+    command: ["jobs", "run", "--queue", "content-publish", "--limit", "50"]
+    restart: always
+    environment: *process-env
+    depends_on:
+      db:
+        condition: service_healthy
+    networks: [internal]
+    logging: *logging
+
+  worker:
+    image: ghcr.io/ltln/bokashi-api:${API_TAG:-latest}
+    command: ["worker"]
+    restart: unless-stopped
+    environment: *process-env
+    depends_on:
+      db:
+        condition: service_healthy
+    networks: [internal]
+    logging: *logging
+
+  scheduler:
+    image: ghcr.io/ltln/bokashi-api:${API_TAG:-latest}
+    command: ["scheduler"]
+    restart: unless-stopped
+    environment: *process-env
+    depends_on:
+      db:
+        condition: service_healthy
+    networks: [internal]
+    logging: *logging

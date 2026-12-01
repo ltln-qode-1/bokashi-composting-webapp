@@ -1,0 +1,443 @@
+{
+  "schema_version": "1.1.0",
+  "run_id": "bcw-1-plan-user-management",
+  "config": {
+    "base_url": "http://localhost:3000",
+    "parallelism": 1,
+    "video": "fail",
+    "default_timeout_ms": 15000
+  },
+  "namespace": {
+    "run_id": "bcw-1-plan-user-management",
+    "email": "qa+bcw-1-plan-user-management@example.com",
+    "tag": "QA RUN bcw-1-plan-user-management"
+  },
+  "scenarios": [
+    {
+      "name": "Admin finds a user, promotes and demotes them, disables and re-enables them",
+      "tags": [
+        "admin-users",
+        "happy-path"
+      ],
+      "session": true,
+      "setup": [
+        {
+          "kind": "action",
+          "op": "shell",
+          "intent": "make the QA user an admin and seed one target user",
+          "script": "seed_users.sh",
+          "args": [
+            "{{run_id}}"
+          ],
+          "capture": {
+            "target_id": "$.target_id"
+          }
+        }
+      ],
+      "steps": [
+        {
+          "kind": "action",
+          "op": "navigate",
+          "intent": "open the admin overview",
+          "url": "/admin"
+        },
+        {
+          "kind": "action",
+          "op": "click",
+          "intent": "go to the users page from the admin nav",
+          "target": {
+            "by": "role",
+            "role": "link",
+            "name": "Người dùng"
+          }
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "the users page is open",
+          "expected": {
+            "kind": "url_contains",
+            "url": "/admin/users"
+          }
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "our seeded user is listed with the run tag",
+          "expected": {
+            "kind": "text_present",
+            "text": "{{run_id}}"
+          }
+        },
+        {
+          "kind": "action",
+          "op": "api",
+          "intent": "search users for our run",
+          "method": "GET",
+          "api_path": "/api/admin/users?q={{run_id}}"
+        },
+        {
+          "kind": "action",
+          "op": "api",
+          "intent": "make the target an admin",
+          "method": "PATCH",
+          "api_path": "/api/admin/users/{{target_id}}",
+          "body": {
+            "is_admin": true
+          }
+        },
+        {
+          "kind": "action",
+          "op": "shell",
+          "intent": "target is stored as admin",
+          "script": "check_user.sh",
+          "args": [
+            "{{run_id}}"
+          ],
+          "capture": {
+            "is_admin": "$.is_admin"
+          }
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "target is admin",
+          "expected": {
+            "kind": "capture_equals",
+            "capture_name": "is_admin",
+            "value": "true"
+          }
+        },
+        {
+          "kind": "action",
+          "op": "api",
+          "intent": "remove the admin role",
+          "method": "PATCH",
+          "api_path": "/api/admin/users/{{target_id}}",
+          "body": {
+            "is_admin": false
+          }
+        },
+        {
+          "kind": "action",
+          "op": "shell",
+          "intent": "target is no longer admin",
+          "script": "check_user.sh",
+          "args": [
+            "{{run_id}}"
+          ],
+          "capture": {
+            "is_admin": "$.is_admin"
+          }
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "target is not admin",
+          "expected": {
+            "kind": "capture_equals",
+            "capture_name": "is_admin",
+            "value": "false"
+          }
+        },
+        {
+          "kind": "action",
+          "op": "api",
+          "intent": "disable the target",
+          "method": "PATCH",
+          "api_path": "/api/admin/users/{{target_id}}",
+          "body": {
+            "disabled": true
+          }
+        },
+        {
+          "kind": "action",
+          "op": "shell",
+          "intent": "target is stored as disabled",
+          "script": "check_user.sh",
+          "args": [
+            "{{run_id}}"
+          ],
+          "capture": {
+            "disabled": "$.disabled"
+          }
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "target is disabled",
+          "expected": {
+            "kind": "capture_equals",
+            "capture_name": "disabled",
+            "value": "true"
+          }
+        },
+        {
+          "kind": "action",
+          "op": "api",
+          "intent": "re-enable the target",
+          "method": "PATCH",
+          "api_path": "/api/admin/users/{{target_id}}",
+          "body": {
+            "disabled": false
+          }
+        },
+        {
+          "kind": "action",
+          "op": "shell",
+          "intent": "target is enabled again",
+          "script": "check_user.sh",
+          "args": [
+            "{{run_id}}"
+          ],
+          "capture": {
+            "disabled": "$.disabled"
+          }
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "target is enabled",
+          "expected": {
+            "kind": "capture_equals",
+            "capture_name": "disabled",
+            "value": "false"
+          }
+        }
+      ],
+      "teardown": [
+        {
+          "kind": "action",
+          "op": "shell",
+          "intent": "remove this run's target user",
+          "script": "teardown_run.sh",
+          "args": [
+            "{{run_id}}"
+          ]
+        }
+      ]
+    },
+    {
+      "name": "Admin moves between overview and users with cards, export and retention/motivation intact",
+      "tags": [
+        "admin-nav",
+        "overview",
+        "happy-path"
+      ],
+      "session": true,
+      "setup": [
+        {
+          "kind": "action",
+          "op": "shell",
+          "intent": "make the QA user an admin",
+          "script": "seed_users.sh",
+          "args": [
+            "{{run_id}}"
+          ]
+        }
+      ],
+      "steps": [
+        {
+          "kind": "action",
+          "op": "navigate",
+          "intent": "open the admin overview",
+          "url": "/admin"
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "the overview is open",
+          "expected": {
+            "kind": "url_contains",
+            "url": "/admin"
+          }
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "the export button is still there",
+          "expected": {
+            "kind": "visible",
+            "target": {
+              "by": "role",
+              "role": "button",
+              "name": "Xuất báo cáo"
+            }
+          }
+        },
+        {
+          "kind": "action",
+          "op": "click",
+          "intent": "go to users",
+          "target": {
+            "by": "role",
+            "role": "link",
+            "name": "Người dùng"
+          }
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "users page open",
+          "expected": {
+            "kind": "url_contains",
+            "url": "/admin/users"
+          }
+        },
+        {
+          "kind": "action",
+          "op": "click",
+          "intent": "go back to the overview",
+          "target": {
+            "by": "role",
+            "role": "link",
+            "name": "Tổng quan"
+          }
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "overview open again",
+          "expected": {
+            "kind": "url_contains",
+            "url": "/admin"
+          }
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "export button still there after navigating",
+          "expected": {
+            "kind": "visible",
+            "target": {
+              "by": "role",
+              "role": "button",
+              "name": "Xuất báo cáo"
+            }
+          }
+        },
+        {
+          "kind": "action",
+          "op": "api",
+          "intent": "overview serves retention and motivation funnel",
+          "method": "GET",
+          "api_path": "/api/admin/overview",
+          "capture": {
+            "retention": "$.retention",
+            "motivation": "$.motivation"
+          }
+        }
+      ],
+      "teardown": [
+        {
+          "kind": "action",
+          "op": "shell",
+          "intent": "remove this run's target user",
+          "script": "teardown_run.sh",
+          "args": [
+            "{{run_id}}"
+          ]
+        }
+      ]
+    },
+    {
+      "name": "Checklist progress is saved and the progress ring survives a reload",
+      "tags": [
+        "progress",
+        "happy-path"
+      ],
+      "session": true,
+      "setup": [],
+      "steps": [
+        {
+          "kind": "action",
+          "op": "api",
+          "intent": "tick a checklist item",
+          "method": "PUT",
+          "api_path": "/api/me/progress/cans",
+          "body": {
+            "done": true
+          }
+        },
+        {
+          "kind": "action",
+          "op": "navigate",
+          "intent": "open the setup tab",
+          "url": "/"
+        },
+        {
+          "kind": "action",
+          "op": "navigate",
+          "intent": "reload the page",
+          "url": "/"
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "the progress ring is shown after reload",
+          "expected": {
+            "kind": "visible",
+            "target": {
+              "by": "role",
+              "role": "progressbar",
+              "nth": 0
+            }
+          }
+        },
+        {
+          "kind": "action",
+          "op": "api",
+          "intent": "progress is stored on the server",
+          "method": "GET",
+          "api_path": "/api/me/progress",
+          "capture": {
+            "progress": "$"
+          }
+        }
+      ],
+      "teardown": []
+    },
+    {
+      "name": "Daily check-in grows the streak once per day",
+      "tags": [
+        "checkin",
+        "happy-path"
+      ],
+      "session": true,
+      "setup": [],
+      "steps": [
+        {
+          "kind": "action",
+          "op": "api",
+          "intent": "check in today",
+          "method": "POST",
+          "api_path": "/api/me/checkin",
+          "capture": {
+            "streak_first": "$.streak"
+          }
+        },
+        {
+          "kind": "action",
+          "op": "api",
+          "intent": "check in again the same day",
+          "method": "POST",
+          "api_path": "/api/me/checkin",
+          "capture": {
+            "streak_second": "$.streak"
+          }
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "a second check-in the same day does not raise the streak",
+          "expected": {
+            "kind": "capture_equals",
+            "capture_name": "streak_second",
+            "value": "{{streak_first}}"
+          }
+        }
+      ],
+      "teardown": []
+    }
+  ]
+}

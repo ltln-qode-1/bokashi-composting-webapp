@@ -1,0 +1,186 @@
+{
+  "schema_version": "1.1.0",
+  "run_id": "bokashi-progress-checkin-events",
+  "config": {
+    "base_url": "http://localhost:3000",
+    "parallelism": 1,
+    "video": "fail",
+    "default_timeout_ms": 15000
+  },
+  "namespace": {
+    "run_id": "bokashi-progress-checkin-events",
+    "email": "qa+bokashi-progress-checkin-events@example.com",
+    "tag": "QA RUN bokashi-progress-checkin-events"
+  },
+  "scenarios": [
+    {
+      "name": "Signed-in learner checks in for the day and the server records the streak",
+      "tags": ["checkin", "happy-path"],
+      "session": true,
+      "steps": [
+        {
+          "kind": "action",
+          "op": "navigate",
+          "intent": "open the first setup step, signed in by QA_LOGIN_CMD",
+          "url": "/setup/1"
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "precondition: we landed on the setup step, not the login screen",
+          "expected": { "kind": "url_contains", "url": "/setup/1" }
+        },
+        {
+          "kind": "action",
+          "op": "click",
+          "intent": "press the daily check-in button",
+          "target": { "by": "role", "role": "button", "name": "Điểm danh hôm nay" }
+        },
+        {
+          "kind": "action",
+          "op": "api",
+          "intent": "read back the progress the server stored for the signed-in user",
+          "method": "GET",
+          "api_path": "/api/me/progress",
+          "status": 200,
+          "capture": { "checked_in_today": "$.streak.checkedInToday", "current_streak": "$.streak.current" }
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "the server marks today as checked in",
+          "expected": { "kind": "capture_equals", "capture_name": "checked_in_today", "value": "true" }
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "the streak is one day",
+          "expected": { "kind": "capture_equals", "capture_name": "current_streak", "value": "1" }
+        }
+      ],
+      "teardown": []
+    },
+    {
+      "name": "Learner records setup progress and the server stores it monotonically",
+      "tags": ["progress", "happy-path"],
+      "session": true,
+      "steps": [
+        {
+          "kind": "action",
+          "op": "navigate",
+          "intent": "open the second setup step",
+          "url": "/setup/2"
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "precondition: we are on the second setup step",
+          "expected": { "kind": "url_contains", "url": "/setup/2" }
+        },
+        {
+          "kind": "action",
+          "op": "api",
+          "intent": "record two sub-steps done on setup_2",
+          "method": "PUT",
+          "api_path": "/api/me/progress/setup_2",
+          "body": { "substepsDone": 2 },
+          "status": 200,
+          "capture": { "stored_done": "$.substepsDone" }
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "the PUT response holds two sub-steps",
+          "expected": { "kind": "capture_equals", "capture_name": "stored_done", "value": "2" }
+        },
+        {
+          "kind": "action",
+          "op": "api",
+          "intent": "try to lower the stored value",
+          "method": "PUT",
+          "api_path": "/api/me/progress/setup_2",
+          "body": { "substepsDone": 1 },
+          "status": 200
+        },
+        {
+          "kind": "action",
+          "op": "api",
+          "intent": "read the overview back",
+          "method": "GET",
+          "api_path": "/api/me/progress",
+          "status": 200,
+          "capture": { "items": "$.items" }
+        },
+        {
+          "kind": "action",
+          "op": "transform",
+          "intent": "pick the stored sub-step count of setup_2",
+          "from_capture": "items",
+          "expr": "[.[] | select(.item == \"setup_2\") | .substepsDone] | first",
+          "capture": { "setup_2_done": "$" }
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "the stored value stayed at two",
+          "expected": { "kind": "capture_equals", "capture_name": "setup_2_done", "value": "2" }
+        }
+      ],
+      "teardown": []
+    },
+    {
+      "name": "Viewing a setup step and the FAQ tab are accepted by the tracking endpoint",
+      "tags": ["events", "happy-path"],
+      "session": true,
+      "steps": [
+        {
+          "kind": "action",
+          "op": "navigate",
+          "intent": "open the FAQ tab",
+          "url": "/faq"
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "precondition: the FAQ tab is open",
+          "expected": { "kind": "url_contains", "url": "/faq" }
+        },
+        {
+          "kind": "action",
+          "op": "api",
+          "intent": "send a batch of two tracking events as the signed-in user",
+          "method": "POST",
+          "api_path": "/api/events",
+          "body": {
+            "events": [
+              { "eventType": "switch_tab", "featureTarget": "Tab_2_FAQ", "sessionId": "11111111-1111-4111-8111-111111111111" },
+              { "eventType": "view_3d_step", "featureTarget": "3D_Setup_Layer1", "sessionId": "11111111-1111-4111-8111-111111111111" }
+            ]
+          },
+          "status": 202,
+          "capture": { "accepted": "$.accepted" }
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "the server stored both events",
+          "expected": { "kind": "capture_equals", "capture_name": "accepted", "value": "2" }
+        },
+        {
+          "kind": "action",
+          "op": "api",
+          "intent": "an event with a mismatched target is rejected as a whole",
+          "method": "POST",
+          "api_path": "/api/events",
+          "body": {
+            "events": [
+              { "eventType": "switch_tab", "featureTarget": "FAQ_1_Smell", "sessionId": "11111111-1111-4111-8111-111111111111" }
+            ]
+          },
+          "status": 400
+        }
+      ],
+      "teardown": []
+    }
+  ]
+}

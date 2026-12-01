@@ -31,7 +31,7 @@
           "method": "POST",
           "api_path": "/api/admin/reminder-rules",
           "body": {
-            "ruleId": "{{run_id}}-rule",
+            "ruleId": "qa323-rule",
             "name": "QA RUN {{run_id}} rule",
             "category": "inactivity",
             "enabled": false,

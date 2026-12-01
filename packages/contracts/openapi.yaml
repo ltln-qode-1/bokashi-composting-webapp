@@ -15,6 +15,7 @@ tags:
   - name: events
   - name: admin
   - name: ops
+- name: content
 
 components:
   securitySchemes:
@@ -49,6 +50,36 @@ components:
         application/json:
           schema: { $ref: "#/components/schemas/Error" }
   schemas:
+    ContentStep:
+      type: object
+      additionalProperties: true
+      description: One step of a published tutorial, as stored in the tutorial version.
+    ContentTutorial:
+      type: object
+      required: [id, versionNo, title, steps, tagIds, prerequisiteTutorialIds]
+      properties:
+        id: { type: string, description: "Stable id, also the {slug} in the URL (tut_<slug>)." }
+        versionNo: { type: integer, minimum: 1 }
+        title: { type: string }
+        steps: { type: array, items: { $ref: "#/components/schemas/ContentStep" } }
+        tagIds: { type: array, items: { type: string } }
+        prerequisiteTutorialIds: { type: array, items: { type: string } }
+    ContentFaq:
+      type: object
+      required: [id, versionNo, title, body, tagIds, relatedTutorialIds]
+      properties:
+        id: { type: string, description: "Stable id, also the {slug} in the URL (faq_<slug>)." }
+        versionNo: { type: integer, minimum: 1 }
+        title: { type: string }
+        body: { type: string }
+        tagIds: { type: array, items: { type: string } }
+        relatedTutorialIds: { type: array, items: { type: string } }
+    ContentBundle:
+      type: object
+      required: [tutorials, faqs]
+      properties:
+        tutorials: { type: array, items: { $ref: "#/components/schemas/ContentTutorial" } }
+        faqs: { type: array, items: { $ref: "#/components/schemas/ContentFaq" } }
     Error:
       type: object
       required: [error]
@@ -1218,6 +1249,172 @@ paths:
           description: Store or rule-worker intake database unavailable.
           headers:
             Retry-After: { schema: { type: integer } }
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Error" }
+
+  /api/content/bundle:
+    get:
+      tags: [content]
+      summary: The published content bundle of a locale
+      description: >
+        Public; reads no user id, cookie or consent. Strong ETag (the bundle
+        checksum, quoted) and Cache-Control no-cache; an If-None-Match equal to
+        the ETag gets 304 with an empty body.
+      parameters:
+        - name: locale
+          in: query
+          required: false
+          description: Supported locale (en or vi); en when omitted. Anything else gets 400.
+          schema: { type: string, enum: [en, vi], default: en }
+        - name: If-None-Match
+          in: header
+          required: false
+          schema: { type: string }
+      responses:
+        "200":
+          description: The bundle.
+          headers:
+            ETag: { schema: { type: string } }
+            Cache-Control: { schema: { type: string, example: no-cache } }
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ContentBundle" }
+        "304":
+          description: Unchanged since If-None-Match.
+        "400":
+          description: Unknown locale.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Error" }
+        "404":
+          description: No bundle built for the locale yet.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Error" }
+
+  /api/content/tutorials:
+    get:
+      tags: [content]
+      summary: Published tutorials
+      description: Public, published content only; reads no user id, cookie or consent.
+      parameters:
+        - name: locale
+          in: query
+          required: false
+          description: Supported locale (en or vi); en when omitted. Anything else gets 400.
+          schema: { type: string, enum: [en, vi], default: en }
+      responses:
+        "200":
+          description: Published items.
+          headers:
+            Cache-Control: { schema: { type: string, example: no-cache } }
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items]
+                properties:
+                  items: { type: array, items: { $ref: "#/components/schemas/ContentTutorial" } }
+        "400":
+          description: Unknown locale.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Error" }
+
+  /api/content/tutorials/{slug}:
+    get:
+      tags: [content]
+      summary: One published tutorial
+      description: >
+        A slug with no published version, including one that exists only as a
+        draft, gets the same 404.
+      parameters:
+        - name: slug
+          in: path
+          required: true
+          schema: { type: string }
+        - name: locale
+          in: query
+          required: false
+          description: Supported locale (en or vi); en when omitted. Anything else gets 400.
+          schema: { type: string, enum: [en, vi], default: en }
+      responses:
+        "200":
+          description: The published item.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ContentTutorial" }
+        "400":
+          description: Unknown locale.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Error" }
+        "404":
+          description: Not found.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Error" }
+
+  /api/content/faqs:
+    get:
+      tags: [content]
+      summary: Published FAQs
+      description: Public, published content only; reads no user id, cookie or consent.
+      parameters:
+        - name: locale
+          in: query
+          required: false
+          description: Supported locale (en or vi); en when omitted. Anything else gets 400.
+          schema: { type: string, enum: [en, vi], default: en }
+      responses:
+        "200":
+          description: Published items.
+          headers:
+            Cache-Control: { schema: { type: string, example: no-cache } }
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items]
+                properties:
+                  items: { type: array, items: { $ref: "#/components/schemas/ContentFaq" } }
+        "400":
+          description: Unknown locale.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Error" }
+
+  /api/content/faqs/{slug}:
+    get:
+      tags: [content]
+      summary: One published faq
+      description: >
+        A slug with no published version, including one that exists only as a
+        draft, gets the same 404.
+      parameters:
+        - name: slug
+          in: path
+          required: true
+          schema: { type: string }
+        - name: locale
+          in: query
+          required: false
+          description: Supported locale (en or vi); en when omitted. Anything else gets 400.
+          schema: { type: string, enum: [en, vi], default: en }
+      responses:
+        "200":
+          description: The published item.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ContentFaq" }
+        "400":
+          description: Unknown locale.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Error" }
+        "404":
+          description: Not found.
           content:
             application/json:
               schema: { $ref: "#/components/schemas/Error" }

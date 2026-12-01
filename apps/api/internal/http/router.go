@@ -18,6 +18,7 @@ import (
 	"github.com/ltln/bokashi-composting-webapp/apps/api/internal/auth"
 	"github.com/ltln/bokashi-composting-webapp/apps/api/internal/bundle"
 	"github.com/ltln/bokashi-composting-webapp/apps/api/internal/consent"
+	"github.com/ltln/bokashi-composting-webapp/apps/api/internal/contentdelivery"
 	"github.com/ltln/bokashi-composting-webapp/apps/api/internal/contentguard"
 	"github.com/ltln/bokashi-composting-webapp/apps/api/internal/events"
 	"github.com/ltln/bokashi-composting-webapp/apps/api/internal/gamification"
@@ -67,6 +68,7 @@ func NewRouter(d *app.Deps) http.Handler {
 		gamification.RegisterAdmin(api, d)
 		tutorials.Register(api, d)
 		faqs.Register(api, d)
+		contentdelivery.Register(api, d)
 		if guarded := contentguard.Register(api, d); guarded != nil {
 			tutorials.RegisterRollback(guarded, d)
 		}

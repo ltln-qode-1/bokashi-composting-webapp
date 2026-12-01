@@ -18,6 +18,9 @@ import (
 	"github.com/ltln/bokashi-composting-webapp/apps/api/internal/auth"
 	"github.com/ltln/bokashi-composting-webapp/apps/api/internal/bundle"
 	"github.com/ltln/bokashi-composting-webapp/apps/api/internal/consent"
+	"github.com/ltln/bokashi-composting-webapp/apps/api/internal/contentdelivery"
+	"github.com/ltln/bokashi-composting-webapp/apps/api/internal/contentguard"
+	"github.com/ltln/bokashi-composting-webapp/apps/api/internal/contentpublish"
 	"github.com/ltln/bokashi-composting-webapp/apps/api/internal/events"
 	"github.com/ltln/bokashi-composting-webapp/apps/api/internal/gamification"
 	"github.com/ltln/bokashi-composting-webapp/apps/api/internal/ingest"
@@ -27,6 +30,8 @@ import (
 	"github.com/ltln/bokashi-composting-webapp/apps/api/internal/segmentdaily"
 	"github.com/ltln/bokashi-composting-webapp/apps/api/internal/rolluphealth"
 	"github.com/ltln/bokashi-composting-webapp/apps/api/internal/streakclose"
+	"github.com/ltln/bokashi-composting-webapp/apps/api/internal/faqs"
+	"github.com/ltln/bokashi-composting-webapp/apps/api/internal/tutorials"
 	"github.com/ltln/bokashi-composting-webapp/apps/api/internal/users"
 	"github.com/ltln/bokashi-composting-webapp/apps/api/internal/progress"
 )
@@ -62,6 +67,13 @@ func NewRouter(d *app.Deps) http.Handler {
 		reminders.RegisterRules(api, d)
 		streakclose.Register(api, d)
 		gamification.RegisterAdmin(api, d)
+		tutorials.Register(api, d)
+		faqs.Register(api, d)
+		contentdelivery.Register(api, d)
+		if guarded := contentguard.Register(api, d); guarded != nil {
+			tutorials.RegisterRollback(guarded, d)
+			contentpublish.Register(guarded, d)
+		}
 		analyticsread.Register(api, d)
 		rolluphealth.Register(api, d.RollupHealth, func(r *http.Request) bool {
 			u, ok := auth.UserFrom(r.Context())

@@ -15,6 +15,7 @@ tags:
   - name: events
   - name: admin
   - name: ops
+- name: content
 
 components:
   securitySchemes:
@@ -49,6 +50,73 @@ components:
         application/json:
           schema: { $ref: "#/components/schemas/Error" }
   schemas:
+    ContentStep:
+      type: object
+      additionalProperties: true
+      description: One step of a published tutorial, as stored in the tutorial version.
+    ContentTutorial:
+      type: object
+      required: [id, versionNo, title, steps, tagIds, prerequisiteTutorialIds]
+      properties:
+        id: { type: string, description: "Stable id, also the {slug} in the URL (tut_<slug>)." }
+        versionNo: { type: integer, minimum: 1 }
+        title: { type: string }
+        steps: { type: array, items: { $ref: "#/components/schemas/ContentStep" } }
+        tagIds: { type: array, items: { type: string } }
+        prerequisiteTutorialIds: { type: array, items: { type: string } }
+    ContentFaq:
+      type: object
+      required: [id, versionNo, title, body, tagIds, relatedTutorialIds]
+      properties:
+        id: { type: string, description: "Stable id, also the {slug} in the URL (faq_<slug>)." }
+        versionNo: { type: integer, minimum: 1 }
+        title: { type: string }
+        body: { type: string }
+        tagIds: { type: array, items: { type: string } }
+        relatedTutorialIds: { type: array, items: { type: string } }
+    ContentPublishRequest:
+      type: object
+      properties:
+        versionId: { type: integer, minimum: 1, description: "Version number; the latest version when omitted." }
+    ContentPublishResult:
+      type: object
+      required: [slug, id, versionId, status]
+      properties:
+        slug: { type: string, enum: [tutorials, faqs] }
+        id: { type: string }
+        versionId: { type: integer }
+        status: { type: string, enum: [published, draft, approved, in_review] }
+        contentHash: { type: string, description: "sha256 of the version's content, set by the review routes." }
+    ContentDraftBody:
+      type: object
+      description: The collection's content fields. A tutorial takes title, steps, tagIds and prerequisiteTutorialIds; an FAQ takes title, body, tagIds and relatedTutorialIds.
+      additionalProperties: true
+    ContentScheduleRequest:
+      type: object
+      required: [action, at]
+      properties:
+        action: { type: string, enum: [publish, unpublish] }
+        at: { type: string, format: date-time, description: "Absolute ISO 8601 UTC time." }
+        versionId: { type: integer, minimum: 1, description: "Publish only; the latest version when omitted." }
+        replaceScheduleId: { type: integer, minimum: 1, description: "Id of the pending schedule of the same action to replace." }
+    ContentScheduleResult:
+      type: object
+      required: [scheduleId, slug, id, action, at, status]
+      properties:
+        scheduleId: { type: integer }
+        slug: { type: string, enum: [tutorials, faqs] }
+        id: { type: string }
+        action: { type: string, enum: [publish, unpublish] }
+        versionId: { type: integer }
+        at: { type: string, format: date-time }
+        status: { type: string, enum: [pending, cancelled] }
+        replacedScheduleId: { type: integer }
+    ContentBundle:
+      type: object
+      required: [tutorials, faqs]
+      properties:
+        tutorials: { type: array, items: { $ref: "#/components/schemas/ContentTutorial" } }
+        faqs: { type: array, items: { $ref: "#/components/schemas/ContentFaq" } }
     Error:
       type: object
       required: [error]
@@ -1221,6 +1289,468 @@ paths:
           content:
             application/json:
               schema: { $ref: "#/components/schemas/Error" }
+
+  /api/content/bundle:
+    get:
+      tags: [content]
+      summary: The published content bundle of a locale
+      description: >
+        Public; reads no user id, cookie or consent. Strong ETag (the bundle
+        checksum, quoted) and Cache-Control no-cache; an If-None-Match equal to
+        the ETag gets 304 with an empty body.
+      parameters:
+        - name: locale
+          in: query
+          required: false
+          description: Supported locale (en or vi); en when omitted. Anything else gets 400.
+          schema: { type: string, enum: [en, vi], default: en }
+        - name: If-None-Match
+          in: header
+          required: false
+          schema: { type: string }
+      responses:
+        "200":
+          description: The bundle.
+          headers:
+            ETag: { schema: { type: string } }
+            Cache-Control: { schema: { type: string, example: no-cache } }
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ContentBundle" }
+        "304":
+          description: Unchanged since If-None-Match.
+        "400":
+          description: Unknown locale.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Error" }
+        "404":
+          description: No bundle built for the locale yet.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Error" }
+
+  /api/content/tutorials:
+    get:
+      tags: [content]
+      summary: Published tutorials
+      description: Public, published content only; reads no user id, cookie or consent.
+      parameters:
+        - name: locale
+          in: query
+          required: false
+          description: Supported locale (en or vi); en when omitted. Anything else gets 400.
+          schema: { type: string, enum: [en, vi], default: en }
+      responses:
+        "200":
+          description: Published items.
+          headers:
+            Cache-Control: { schema: { type: string, example: no-cache } }
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items]
+                properties:
+                  items: { type: array, items: { $ref: "#/components/schemas/ContentTutorial" } }
+        "400":
+          description: Unknown locale.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Error" }
+
+  /api/content/tutorials/{slug}:
+    get:
+      tags: [content]
+      summary: One published tutorial
+      description: >
+        A slug with no published version, including one that exists only as a
+        draft, gets the same 404.
+      parameters:
+        - name: slug
+          in: path
+          required: true
+          schema: { type: string }
+        - name: locale
+          in: query
+          required: false
+          description: Supported locale (en or vi); en when omitted. Anything else gets 400.
+          schema: { type: string, enum: [en, vi], default: en }
+      responses:
+        "200":
+          description: The published item.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ContentTutorial" }
+        "400":
+          description: Unknown locale.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Error" }
+        "404":
+          description: Not found.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Error" }
+
+  /api/content/faqs:
+    get:
+      tags: [content]
+      summary: Published FAQs
+      description: Public, published content only; reads no user id, cookie or consent.
+      parameters:
+        - name: locale
+          in: query
+          required: false
+          description: Supported locale (en or vi); en when omitted. Anything else gets 400.
+          schema: { type: string, enum: [en, vi], default: en }
+      responses:
+        "200":
+          description: Published items.
+          headers:
+            Cache-Control: { schema: { type: string, example: no-cache } }
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items]
+                properties:
+                  items: { type: array, items: { $ref: "#/components/schemas/ContentFaq" } }
+        "400":
+          description: Unknown locale.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Error" }
+
+  /api/content/faqs/{slug}:
+    get:
+      tags: [content]
+      summary: One published faq
+      description: >
+        A slug with no published version, including one that exists only as a
+        draft, gets the same 404.
+      parameters:
+        - name: slug
+          in: path
+          required: true
+          schema: { type: string }
+        - name: locale
+          in: query
+          required: false
+          description: Supported locale (en or vi); en when omitted. Anything else gets 400.
+          schema: { type: string, enum: [en, vi], default: en }
+      responses:
+        "200":
+          description: The published item.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ContentFaq" }
+        "400":
+          description: Unknown locale.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Error" }
+        "404":
+          description: Not found.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Error" }
+
+  /api/content-admin/{slug}/{id}/publish:
+    post:
+      tags: [admin]
+      summary: Publish a version of a tutorial or FAQ
+      description: >
+        Needs a publisher-level role and an approval of the exact version. The draft is validated again and, for a tutorial, its prerequisite ids must not form a cycle with the live tutorials. In one transaction the live version changes, content_publication and audit rows are written and a content bundle rebuild is enqueued on the Postgres queue. versionId defaults to the latest version.
+      security: [{ session: [] }]
+      parameters:
+        - { name: slug, in: path, required: true, schema: { type: string, enum: [tutorials, faqs] } }
+        - { name: id, in: path, required: true, schema: { type: string } }
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/ContentPublishRequest" }
+      responses:
+        "200":
+          description: The published version.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ContentPublishResult" }
+        "404":
+          description: Unknown collection or document.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Error" }
+        "409":
+          description: approval_required, or the version is already live.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Error" }
+        "422":
+          description: validation_failed; the live document is unchanged.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Error" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+
+  /api/content-admin/{slug}/{id}/unpublish:
+    post:
+      tags: [admin]
+      summary: Take the live version off the site
+      description: >
+        Sets the live version back to draft and keeps every version. A rebuild is enqueued. 409 when nothing is live.
+      security: [{ session: [] }]
+      parameters:
+        - { name: slug, in: path, required: true, schema: { type: string, enum: [tutorials, faqs] } }
+        - { name: id, in: path, required: true, schema: { type: string } }
+      responses:
+        "200":
+          description: The version that was taken down.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ContentPublishResult" }
+        "404":
+          description: Unknown collection or document.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Error" }
+        "409":
+          description: Nothing is published.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Error" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+
+  /api/content-admin/{slug}/{id}/approve:
+    post:
+      tags: [admin]
+      summary: Approve a version for publishing
+      description: >
+        Records the caller's approval of an in_review version against its contentHash; a publish succeeds only while that approval is open (cleared_at unset) and the hash is unchanged. versionId defaults to the latest version. 409 self_approval when the caller authored or submitted the version while the four-eyes decision is yes (CONTENT_FOUR_EYES); 409 stale_draft when If-Match names a different hash; 409 invalid_state when the version is not in review.
+      security: [{ session: [] }]
+      parameters:
+        - { name: slug, in: path, required: true, schema: { type: string, enum: [tutorials, faqs] } }
+        - { name: id, in: path, required: true, schema: { type: string } }
+        - { name: If-Match, in: header, required: false, schema: { type: string }, description: "The contentHash the caller saw; a different current hash is 409 stale_draft." }
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/ContentPublishRequest" }
+      responses:
+        "200":
+          description: The approved version.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ContentPublishResult" }
+        "404":
+          description: Unknown collection or document.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Error" }
+        "409":
+          description: self_approval, stale_draft or invalid_state.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Error" }
+        "422":
+          description: validation_failed.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Error" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+
+  /api/content-admin/{slug}/{id}/submit:
+    post:
+      tags: [admin]
+      summary: Submit a draft for review
+      description: >
+        Any author role. Moves a draft version to in_review and stores the sha256 contentHash of its content; the response carries it. versionId defaults to the latest version. 409 stale_draft when If-Match names a different hash; 409 invalid_state when the version is not a draft.
+      security: [{ session: [] }]
+      parameters:
+        - { name: slug, in: path, required: true, schema: { type: string, enum: [tutorials, faqs] } }
+        - { name: id, in: path, required: true, schema: { type: string } }
+        - { name: If-Match, in: header, required: false, schema: { type: string }, description: "The contentHash the caller saw; a different current hash is 409 stale_draft." }
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/ContentPublishRequest" }
+      responses:
+        "200":
+          description: The version, now in_review.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ContentPublishResult" }
+        "404":
+          description: Unknown collection or document.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Error" }
+        "409":
+          description: stale_draft or invalid_state.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Error" }
+        "422":
+          description: validation_failed.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Error" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+
+  /api/content-admin/{slug}/{id}/withdraw:
+    post:
+      tags: [admin]
+      summary: Withdraw a version from review
+      description: >
+        Any author role. Moves an in_review version back to draft and sets cleared_at on its open approvals. 409 invalid_state when the version is not in review; 409 stale_draft on a stale If-Match.
+      security: [{ session: [] }]
+      parameters:
+        - { name: slug, in: path, required: true, schema: { type: string, enum: [tutorials, faqs] } }
+        - { name: id, in: path, required: true, schema: { type: string } }
+        - { name: If-Match, in: header, required: false, schema: { type: string }, description: "The contentHash the caller saw; a different current hash is 409 stale_draft." }
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/ContentPublishRequest" }
+      responses:
+        "200":
+          description: The version, back to draft.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ContentPublishResult" }
+        "404":
+          description: Unknown collection or document.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Error" }
+        "409":
+          description: stale_draft or invalid_state.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Error" }
+        "422":
+          description: validation_failed.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Error" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+
+  /api/content-admin/{slug}/{id}/draft:
+    put:
+      tags: [admin]
+      summary: Edit a draft or in-review version in place
+      description: >
+        Any author role. Replaces the version's content; the body is the collection's content fields. The hash changes, the status becomes draft and every open approval gets cleared_at. The version is the optional versionId query parameter, defaulting to the latest. 409 stale_draft when If-Match names a different hash; 409 invalid_state when the version is published, scheduled or archived.
+      security: [{ session: [] }]
+      parameters:
+        - { name: slug, in: path, required: true, schema: { type: string, enum: [tutorials, faqs] } }
+        - { name: id, in: path, required: true, schema: { type: string } }
+        - { name: versionId, in: query, required: false, schema: { type: integer, minimum: 1 } }
+        - { name: If-Match, in: header, required: false, schema: { type: string }, description: "The contentHash the caller saw; a different current hash is 409 stale_draft." }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/ContentDraftBody" }
+      responses:
+        "200":
+          description: The version, now a draft with its new contentHash.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ContentPublishResult" }
+        "404":
+          description: Unknown collection or document.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Error" }
+        "409":
+          description: stale_draft or invalid_state.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Error" }
+        "422":
+          description: validation_failed.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Error" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+
+  /api/content-admin/{slug}/{id}/schedule:
+    post:
+      tags: [admin]
+      summary: Schedule a publish or unpublish
+      description: >
+        Needs a publisher-level role, checked before any schedule change. Records a pending schedule at an absolute UTC time for the in-process runner. 409 schedule_in_past when at is not in the future; 409 schedule_conflict when the content already has a pending schedule for that action, unless replaceScheduleId names it, in which case the old row is cancelled and the audit records its id as oldScheduleId.
+      security: [{ session: [] }]
+      parameters:
+        - { name: slug, in: path, required: true, schema: { type: string, enum: [tutorials, faqs] } }
+        - { name: id, in: path, required: true, schema: { type: string } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/ContentScheduleRequest" }
+      responses:
+        "201":
+          description: The pending schedule.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ContentScheduleResult" }
+        "404":
+          description: Unknown collection, document or replaced schedule.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Error" }
+        "409":
+          description: schedule_in_past or schedule_conflict.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Error" }
+        "422":
+          description: validation_failed.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Error" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+    delete:
+      tags: [admin]
+      summary: Cancel the pending schedule of one action
+      description: >
+        Needs a publisher-level role. Cancels the pending schedule for the given action and writes an audit row; the row is kept with status cancelled.
+      security: [{ session: [] }]
+      parameters:
+        - { name: slug, in: path, required: true, schema: { type: string, enum: [tutorials, faqs] } }
+        - { name: id, in: path, required: true, schema: { type: string } }
+        - { name: action, in: query, required: true, schema: { type: string, enum: [publish, unpublish] } }
+      responses:
+        "200":
+          description: The cancelled schedule.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ContentScheduleResult" }
+        "404":
+          description: Nothing pending for that action.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Error" }
+        "422":
+          description: validation_failed.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Error" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
 
   /api/config/bundle:
     get:

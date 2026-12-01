@@ -32,7 +32,7 @@
           "api_path": "/api/admin/gamification/rules",
           "body": {
             "body": {
-              "id": "{{run_id}}-rule",
+              "id": "qa320-rule",
               "version": 1,
               "dsl": "1",
               "kind": "badge",
@@ -44,7 +44,7 @@
               },
               "reward": {
                 "type": "badge",
-                "badgeId": "{{run_id}}-badge"
+                "badgeId": "qa320-badge"
               },
               "repeatability": "once"
             }
@@ -97,7 +97,7 @@
           "api_path": "/api/admin/gamification/rules/{{rule_id}}/draft",
           "body": {
             "body": {
-              "id": "{{run_id}}-rule",
+              "id": "qa320-rule",
               "version": 1,
               "dsl": "1",
               "kind": "badge",
@@ -109,7 +109,7 @@
               },
               "reward": {
                 "type": "badge",
-                "badgeId": "{{run_id}}-badge"
+                "badgeId": "qa320-badge"
               },
               "repeatability": "once"
             }
@@ -226,7 +226,7 @@
           "api_path": "/api/admin/gamification/rules",
           "body": {
             "body": {
-              "id": "{{run_id}}-bad",
+              "id": "qa320-bad",
               "version": 1,
               "dsl": "1",
               "kind": "badge",
@@ -238,7 +238,7 @@
               },
               "reward": {
                 "type": "badge",
-                "badgeId": "{{run_id}}-badge"
+                "badgeId": "qa320-badge"
               },
               "repeatability": "once"
             }

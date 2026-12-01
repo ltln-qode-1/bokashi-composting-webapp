@@ -1,0 +1,200 @@
+{
+  "_about": "Epic BCW-101 event ingestion (POST /api/v1/events). Drives the signed-in user posting batches and asserts each item's result from the real response. The session user's id is not exposed by any API and the suite may not read the database, so accepted and duplicate outcomes (which need userId equal to the session user) cannot be driven here; the per-item rejection paths and batch-level 400 can.",
+  "schema_version": "1.1.0",
+  "run_id": "bcw-101-event-ingestion",
+  "config": {
+    "base_url": "http://localhost:3000",
+    "parallelism": 1,
+    "video": "fail",
+    "default_timeout_ms": 15000
+  },
+  "namespace": {
+    "run_id": "bcw-101-event-ingestion",
+    "email": "qa+bcw-101-event-ingestion@example.com",
+    "tag": "QA RUN bcw-101-event-ingestion"
+  },
+  "scenarios": [
+    {
+      "name": "A malformed item is rejected per item without failing the batch",
+      "tags": [
+        "events",
+        "api",
+        "validation"
+      ],
+      "session": true,
+      "steps": [
+        {
+          "kind": "action",
+          "op": "api",
+          "intent": "post a batch whose single item has a non-uuid eventId",
+          "method": "POST",
+          "api_path": "/api/v1/events",
+          "body": {
+            "events": [
+              {
+                "schemaVersion": "1",
+                "eventId": "not-a-uuid",
+                "eventName": "step_complete",
+                "featureTarget": "3D_Setup_Layer1",
+                "occurredAt": "2026-12-01T03:00:00Z",
+                "timezone": "UTC",
+                "sessionId": "qa-bcw-101-session",
+                "userId": "00000000-0000-4000-8000-0000000000a1"
+              }
+            ]
+          },
+          "status": 200,
+          "capture": {
+            "code": "$.results[0].code",
+            "item_status": "$.results[0].status",
+            "idx": "$.results[0].index"
+          }
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "the item is rejected as an invalid envelope",
+          "expected": {
+            "kind": "capture_equals",
+            "capture_name": "code",
+            "value": "invalid_envelope"
+          }
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "the item earned 422 on its own",
+          "expected": {
+            "kind": "capture_equals",
+            "capture_name": "item_status",
+            "value": "422"
+          }
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "the result points at the first item",
+          "expected": {
+            "kind": "capture_equals",
+            "capture_name": "idx",
+            "value": "0"
+          }
+        }
+      ]
+    },
+    {
+      "name": "Items are judged independently and a foreign userId is refused",
+      "tags": [
+        "events",
+        "api",
+        "validation"
+      ],
+      "session": true,
+      "steps": [
+        {
+          "kind": "action",
+          "op": "api",
+          "intent": "post one broken item and one well-formed item acting as another user",
+          "method": "POST",
+          "api_path": "/api/v1/events",
+          "body": {
+            "events": [
+              {
+                "schemaVersion": "1",
+                "eventId": "not-a-uuid",
+                "eventName": "step_complete",
+                "featureTarget": "3D_Setup_Layer1",
+                "occurredAt": "2026-12-01T03:00:00Z",
+                "timezone": "UTC",
+                "sessionId": "qa-bcw-101-session",
+                "userId": "00000000-0000-4000-8000-0000000000a1"
+              },
+              {
+                "schemaVersion": "1",
+                "eventId": "00000000-0000-4000-8000-0000000000b2",
+                "eventName": "step_complete",
+                "featureTarget": "3D_Setup_Layer1",
+                "occurredAt": "2026-12-01T03:00:00Z",
+                "timezone": "UTC",
+                "sessionId": "qa-bcw-101-session",
+                "userId": "00000000-0000-4000-8000-0000000000a1"
+              }
+            ]
+          },
+          "status": 200,
+          "capture": {
+            "first": "$.results[0].code",
+            "second": "$.results[1].code",
+            "second_status": "$.results[1].status",
+            "second_idx": "$.results[1].index"
+          }
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "the broken item is an invalid envelope",
+          "expected": {
+            "kind": "capture_equals",
+            "capture_name": "first",
+            "value": "invalid_envelope"
+          }
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "the well-formed item is refused as a user mismatch",
+          "expected": {
+            "kind": "capture_equals",
+            "capture_name": "second",
+            "value": "user_mismatch"
+          }
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "the mismatch earned 403",
+          "expected": {
+            "kind": "capture_equals",
+            "capture_name": "second_status",
+            "value": "403"
+          }
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "results come back in request order",
+          "expected": {
+            "kind": "capture_equals",
+            "capture_name": "second_idx",
+            "value": "1"
+          }
+        }
+      ]
+    },
+    {
+      "name": "An empty batch is rejected as a whole",
+      "tags": [
+        "events",
+        "api",
+        "validation"
+      ],
+      "session": true,
+      "steps": [
+        {
+          "kind": "action",
+          "op": "api",
+          "intent": "post a batch with no events",
+          "method": "POST",
+          "api_path": "/api/v1/events",
+          "body": {
+            "events": []
+          },
+          "status": 400,
+          "capture": {
+            "err": "$.error"
+          }
+        }
+      ]
+    }
+  ]
+}

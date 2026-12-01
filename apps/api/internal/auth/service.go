@@ -160,7 +160,17 @@ func (s *service) sameOrigin(r *http.Request) bool {
 		src = r.Header.Get("Referer")
 	}
 	got := normalizeOrigin(src)
-	return got != "" && s.appOrigin != "" && got == s.appOrigin
+	if got == "" {
+		return false
+	}
+	if s.appOrigin != "" && got == s.appOrigin {
+		return true
+	}
+	// The web proxy stamps the public host it was reached on; an Origin equal to it is
+	// same-origin even when APP_ORIGIN was left at its default for that deployment.
+	host := r.Header.Get("X-Forwarded-Host")
+	proto := r.Header.Get("X-Forwarded-Proto")
+	return host != "" && proto != "" && got == normalizeOrigin(proto+"://"+host)
 }
 
 // normalizeOrigin returns lower-cased scheme://host[:port] of raw, or "".

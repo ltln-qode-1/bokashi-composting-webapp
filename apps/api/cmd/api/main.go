@@ -29,6 +29,7 @@ import (
 	"github.com/ltln/bokashi-composting-webapp/apps/api/db"
 	"github.com/ltln/bokashi-composting-webapp/apps/api/internal/app"
 	"github.com/ltln/bokashi-composting-webapp/apps/api/internal/config"
+	"github.com/ltln/bokashi-composting-webapp/apps/api/internal/consentjobs"
 	apihttp "github.com/ltln/bokashi-composting-webapp/apps/api/internal/http"
 	"github.com/ltln/bokashi-composting-webapp/apps/api/internal/store"
 )
@@ -75,6 +76,8 @@ func serve(ctx context.Context, cfg config.Config, log *slog.Logger) error {
 		defer pool.Close()
 		deps.DB = pool
 		deps.Queries = store.New(pool)
+		worker := &consentjobs.Worker{Pool: pool, Queries: deps.Queries, Log: log}
+		go worker.Run(ctx)
 	} else {
 		log.Warn("DATABASE_URL not set; serving without a database")
 	}

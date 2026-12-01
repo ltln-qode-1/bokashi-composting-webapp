@@ -278,6 +278,95 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/me/objections": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Object to marketing
+         * @description Inserts the objection and sets suppressed_from in one transaction, and
+         *     queues the consent side-effects job. A repeat POST changes nothing and
+         *     returns 200 with created false.
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: {
+                content: {
+                    "application/json": components["schemas"]["ObjectionCreate"];
+                };
+            };
+            responses: {
+                /** @description The user had already objected (created is false). */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Objection"];
+                    };
+                };
+                /** @description Objection recorded (created is true). */
+                201: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Objection"];
+                    };
+                };
+                /** @description Malformed body or unknown source. */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                401: components["responses"]["Unauthorized"];
+            };
+        };
+        /**
+         * Withdraw the marketing objection
+         * @description Removes the objection. It never grants consent: marketing stays off
+         *     until a consent decision says otherwise. Idempotent.
+         */
+        delete: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ObjectionLifted"];
+                    };
+                };
+                401: components["responses"]["Unauthorized"];
+            };
+        };
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/me/progress": {
         parameters: {
             query?: never;
@@ -1310,6 +1399,28 @@ export interface components {
                 marketing_email?: components["schemas"]["ConsentDecision"];
                 marketing_push?: components["schemas"]["ConsentDecision"];
             };
+        };
+        ObjectionCreate: {
+            /**
+             * @description Defaults to api.
+             * @enum {string}
+             */
+            source?: "onboarding" | "settings" | "banner" | "api";
+        };
+        Objection: {
+            /** @description False when the user had already objected. */
+            created: boolean;
+            /** Format: date-time */
+            objectedAt: string;
+            /**
+             * Format: date-time
+             * @description Marketing is suppressed from this instant.
+             */
+            suppressedFrom: string;
+        };
+        ObjectionLifted: {
+            /** @description False when there was no objection to lift. */
+            lifted: boolean;
         };
         /** @enum {string} */
         EventType: "page_view" | "switch_tab" | "view_3d_step" | "click_faq_3d" | "step_complete" | "faq_complete" | "checkin" | "badge_earned" | "recommendation_shown" | "recommendation_clicked";

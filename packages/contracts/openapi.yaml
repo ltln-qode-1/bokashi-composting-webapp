@@ -129,6 +129,22 @@ components:
             personalization: { $ref: "#/components/schemas/ConsentDecision" }
             marketing_email: { $ref: "#/components/schemas/ConsentDecision" }
             marketing_push: { $ref: "#/components/schemas/ConsentDecision" }
+    ObjectionCreate:
+      type: object
+      properties:
+        source: { type: string, enum: [onboarding, settings, banner, api], description: Defaults to api. }
+    Objection:
+      type: object
+      required: [created, objectedAt, suppressedFrom]
+      properties:
+        created: { type: boolean, description: False when the user had already objected. }
+        objectedAt: { type: string, format: date-time }
+        suppressedFrom: { type: string, format: date-time, description: Marketing is suppressed from this instant. }
+    ObjectionLifted:
+      type: object
+      required: [lifted]
+      properties:
+        lifted: { type: boolean, description: False when there was no objection to lift. }
     EventType:
       type: string
       enum: [page_view, switch_tab, view_3d_step, click_faq_3d, step_complete, faq_complete, checkin, badge_earned, recommendation_shown, recommendation_clicked]
@@ -559,6 +575,52 @@ paths:
           content:
             application/json:
               schema: { $ref: "#/components/schemas/Error" }
+
+  /api/me/objections:
+    post:
+      tags: [consent]
+      summary: Object to marketing
+      description: >
+        Inserts the objection and sets suppressed_from in one transaction, and
+        queues the consent side-effects job. A repeat POST changes nothing and
+        returns 200 with created false.
+      security: [{ session: [] }]
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/ObjectionCreate" }
+      responses:
+        "200":
+          description: The user had already objected (created is false).
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Objection" }
+        "201":
+          description: Objection recorded (created is true).
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Objection" }
+        "400":
+          description: Malformed body or unknown source.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Error" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+    delete:
+      tags: [consent]
+      summary: Withdraw the marketing objection
+      description: >
+        Removes the objection. It never grants consent: marketing stays off
+        until a consent decision says otherwise. Idempotent.
+      security: [{ session: [] }]
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ObjectionLifted" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
 
   /api/me/progress:
     get:

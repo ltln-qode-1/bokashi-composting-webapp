@@ -85,6 +85,14 @@ func (r *PgRepo) Apply(ctx context.Context, userID, source, policy string, desir
 			return 0, err
 		}
 	}
+	if len(changes) > 0 {
+		if err := q.EnqueueConsentJob(ctx, store.EnqueueConsentJobParams{
+			DedupKey: "consent:" + uuid.NewString(),
+			UserID:   userID,
+		}); err != nil {
+			return 0, err
+		}
+	}
 	if err := tx.Commit(ctx); err != nil {
 		return 0, err
 	}

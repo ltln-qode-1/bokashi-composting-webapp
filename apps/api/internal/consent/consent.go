@@ -92,7 +92,8 @@ type Repo interface {
 
 // Handler serves the /api/me/consent routes.
 type Handler struct {
-	Repo          Repo // nil means no database: answer 503
+	Repo          Repo          // nil means no database: answer 503
+	Objections    ObjectionRepo // nil means no database: answer 503
 	PolicyVersion string
 	Log           *slog.Logger
 }
@@ -124,12 +125,15 @@ func Register(r chi.Router, d *app.Deps) {
 	h := &Handler{PolicyVersion: d.Config.ConsentPolicyVersion, Log: d.Logger}
 	if d.DB != nil && d.Queries != nil {
 		h.Repo = NewPgRepo(d.DB, d.Queries)
+		h.Objections = NewPgObjectionRepo(d.DB, d.Queries)
 	}
 	if h.Log == nil {
 		h.Log = slog.Default()
 	}
 	r.With(auth.RequireUser).Get("/me/consent", h.get)
 	r.With(auth.RequireUser).Put("/me/consent", h.put)
+	r.With(auth.RequireUser).Post("/me/objections", h.createObjection)
+	r.With(auth.RequireUser).Delete("/me/objections", h.liftObjection)
 }
 
 func (h *Handler) get(w http.ResponseWriter, r *http.Request) {

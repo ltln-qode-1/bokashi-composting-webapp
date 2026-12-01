@@ -72,6 +72,16 @@
         {
           "kind": "action",
           "op": "api",
+          "intent": "read the published tutorial by id",
+          "method": "GET",
+          "api_path": "/api/content/tutorials/{{secret:QA_SEED_DRAFT_TUTORIAL_ID}}",
+          "capture": {
+            "tut_id": "$.id"
+          }
+        },
+        {
+          "kind": "action",
+          "op": "api",
           "intent": "list public tutorials",
           "method": "GET",
           "api_path": "/api/content/tutorials",
@@ -84,9 +94,12 @@
           "op": "transform",
           "intent": "count our tutorial in the list",
           "from_capture": "items",
-          "expr": "[.[] | select(.id == \"{{secret:QA_SEED_DRAFT_TUTORIAL_ID}}\")] | length",
+          "expr": "[.[] | select(.id == $tid)] | length",
           "capture": {
             "listed": "$"
+          },
+          "vars": {
+            "tid": "tut_id"
           }
         },
         {
@@ -137,9 +150,12 @@
           "op": "transform",
           "intent": "count our tutorial in the list",
           "from_capture": "items_after",
-          "expr": "[.[] | select(.id == \"{{secret:QA_SEED_DRAFT_TUTORIAL_ID}}\")] | length",
+          "expr": "[.[] | select(.id == $tid)] | length",
           "capture": {
             "listed_after": "$"
+          },
+          "vars": {
+            "tid": "tut_id"
           }
         },
         {

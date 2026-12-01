@@ -295,6 +295,35 @@ components:
         isAdmin: { type: boolean }
         status: { $ref: "#/components/schemas/UserStatus" }
 
+    ReminderCategory:
+      type: string
+      enum: [incomplete_step, inactivity]
+    PushTemplateCheck:
+      type: object
+      additionalProperties: false
+      required: [category, title, body]
+      properties:
+        category: { type: string }
+        title: { type: string }
+        body: { type: string }
+    PushViolation:
+      type: object
+      required: [code]
+      properties:
+        code:
+          type: string
+          enum: [invalid_category, non_allowlisted_placeholder, text_too_long, empty_text]
+        field: { type: string, enum: [category, title, body] }
+        detail: { type: string }
+    PushTemplateCheckResult:
+      type: object
+      required: [valid, violations]
+      properties:
+        valid: { type: boolean }
+        violations:
+          type: array
+          items: { $ref: "#/components/schemas/PushViolation" }
+
 paths:
   /healthz:
     get:
@@ -650,3 +679,32 @@ paths:
           content:
             application/json:
               schema: { $ref: "#/components/schemas/Error" }
+
+  /api/admin/reminder-templates/check:
+    post:
+      tags: [admin]
+      summary: Validate push template text for the lock screen
+      description: >
+        Always 200 for a well-formed body; valid=false lists every violation.
+        Category must be incomplete_step or inactivity, title plus body at most
+        1024 UTF-8 bytes, and every {{placeholder}} must be on the lock-screen
+        allowlist (first_name, step_name, step_index, app_name).
+      security: [{ session: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/PushTemplateCheck" }
+      responses:
+        "200":
+          description: Validation result.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/PushTemplateCheckResult" }
+        "400":
+          description: Malformed body.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Error" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }

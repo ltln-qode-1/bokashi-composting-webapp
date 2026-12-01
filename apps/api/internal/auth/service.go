@@ -153,7 +153,7 @@ func isUnsafeMethod(m string) bool {
 }
 
 // sameOrigin reports whether the request's Origin (or, failing that, Referer)
-// is APP_ORIGIN. Requests carrying neither are rejected.
+// is APP_ORIGIN or the origin the web proxy forwarded. Requests carrying neither are rejected.
 func (s *service) sameOrigin(r *http.Request) bool {
 	src := r.Header.Get("Origin")
 	if src == "" || src == "null" {

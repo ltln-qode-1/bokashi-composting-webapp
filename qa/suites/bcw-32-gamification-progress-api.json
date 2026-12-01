@@ -1,0 +1,146 @@
+{
+  "_about": "Epic BCW-32 (gamification tables and the pure bounded evaluator) is DB/Go-library-only with no user-visible surface; this is the closest API-level suite, covering the per-account progress and check-in API that gamification rules will read.",
+  "schema_version": "1.1.0",
+  "run_id": "bcw-32-gamification-progress-api",
+  "config": {
+    "base_url": "http://localhost:3000",
+    "parallelism": 1,
+    "video": "fail",
+    "default_timeout_ms": 15000
+  },
+  "namespace": {
+    "run_id": "bcw-32-gamification-progress-api",
+    "email": "qa+bcw-32-gamification-progress-api@example.com",
+    "tag": "QA RUN bcw-32-gamification-progress-api"
+  },
+  "scenarios": [
+    {
+      "name": "Progress writes are monotonic and the overview keeps the highest value",
+      "tags": [
+        "progress",
+        "api",
+        "happy-path"
+      ],
+      "session": true,
+      "steps": [
+        {
+          "kind": "action",
+          "op": "api",
+          "intent": "record two sub-steps of setup_2",
+          "method": "PUT",
+          "api_path": "/api/me/progress/setup_2",
+          "body": {
+            "substepsDone": 2
+          },
+          "capture": {
+            "first_done": "$.substepsDone"
+          }
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "the server stored two sub-steps",
+          "expected": {
+            "kind": "capture_equals",
+            "capture_name": "first_done",
+            "value": "2"
+          }
+        },
+        {
+          "kind": "action",
+          "op": "api",
+          "intent": "send a lower value for the same item",
+          "method": "PUT",
+          "api_path": "/api/me/progress/setup_2",
+          "body": {
+            "substepsDone": 1
+          },
+          "capture": {
+            "second_done": "$.substepsDone"
+          }
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "the lower value is ignored",
+          "expected": {
+            "kind": "capture_equals",
+            "capture_name": "second_done",
+            "value": "2"
+          }
+        },
+        {
+          "kind": "action",
+          "op": "api",
+          "intent": "read the overview back",
+          "method": "GET",
+          "api_path": "/api/me/progress",
+          "capture": {
+            "overview_done": "$.items[?(@.item=='setup_2')].substepsDone"
+          }
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "the overview reports the highest stored value",
+          "expected": {
+            "kind": "capture_equals",
+            "capture_name": "overview_done",
+            "value": "2"
+          }
+        }
+      ]
+    },
+    {
+      "name": "Daily check-in marks today checked in and the overview agrees",
+      "tags": [
+        "checkin",
+        "api",
+        "happy-path"
+      ],
+      "session": true,
+      "steps": [
+        {
+          "kind": "action",
+          "op": "api",
+          "intent": "signed-in user checks in",
+          "method": "POST",
+          "api_path": "/api/me/checkin",
+          "capture": {
+            "today": "$.streak.checkedInToday"
+          }
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "today is checked in",
+          "expected": {
+            "kind": "capture_equals",
+            "capture_name": "today",
+            "value": "true"
+          }
+        },
+        {
+          "kind": "action",
+          "op": "api",
+          "intent": "read the overview back",
+          "method": "GET",
+          "api_path": "/api/me/progress",
+          "capture": {
+            "stored_today": "$.streak.checkedInToday"
+          }
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "the overview persisted the check-in",
+          "expected": {
+            "kind": "capture_equals",
+            "capture_name": "stored_today",
+            "value": "true"
+          }
+        }
+      ]
+    }
+  ]
+}

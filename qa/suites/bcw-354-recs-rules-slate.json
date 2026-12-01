@@ -1,0 +1,83 @@
+{
+  "_about": "Epic BCW-55 (recs-rules) left no card text in the repo and shipped no suite. It shipped the rule-driven recommendation slate (apps/api/internal/recommendations): tutorials then FAQs in catalogue order, reasonCode non_personalised, arm none, and no ranker wired yet, so even a standing personalization grant gets the rule-driven slate. bcw-326 covers consent toggling and bcw-350 the no-consent basis; this covers the granted-consent rule outcome.",
+  "schema_version": "1.1.0",
+  "run_id": "bcw-354-recs-rules-slate",
+  "config": {
+    "base_url": "http://localhost:3000",
+    "parallelism": 1,
+    "video": "fail",
+    "default_timeout_ms": 15000
+  },
+  "namespace": {
+    "run_id": "bcw-354-recs-rules-slate",
+    "email": "qa+bcw-354-recs-rules-slate@example.com",
+    "tag": "QA RUN bcw-354-recs-rules-slate"
+  },
+  "scenarios": [
+    {
+      "name": "Granted learner gets the rule-driven slate with its reason code",
+      "tags": ["recommendations", "api", "happy-path"],
+      "session": true,
+      "steps": [
+        {
+          "kind": "action",
+          "op": "api",
+          "intent": "read the current policy version",
+          "method": "GET",
+          "api_path": "/api/me/consent",
+          "capture": { "policy_version": "$.policyVersion" }
+        },
+        {
+          "kind": "action",
+          "op": "api",
+          "intent": "grant personalisation",
+          "method": "PUT",
+          "api_path": "/api/me/consent",
+          "headers": { "Origin": "{{secret:QA_BASE_URL}}" },
+          "body": {
+            "policyVersion": "{{policy_version}}",
+            "source": "api",
+            "decisions": { "personalization": "granted" }
+          }
+        },
+        {
+          "kind": "action",
+          "op": "api",
+          "intent": "read the recommendation slate",
+          "method": "GET",
+          "api_path": "/api/me/recommendations",
+          "capture": {
+            "pers": "$.consent.personalisation",
+            "basis": "$.basis",
+            "reason": "$.reasonCode",
+            "arm": "$.arm"
+          }
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "the grant is reported on the slate",
+          "expected": { "kind": "capture_equals", "capture_name": "pers", "value": "true" }
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "with no ranker the rule-driven slate is served",
+          "expected": { "kind": "capture_equals", "capture_name": "basis", "value": "non_personalised" }
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "the slate carries the rule reason code",
+          "expected": { "kind": "capture_equals", "capture_name": "reason", "value": "non_personalised" }
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "no experiment arm is assigned",
+          "expected": { "kind": "capture_equals", "capture_name": "arm", "value": "none" }
+        }
+      ]
+    }
+  ]
+}

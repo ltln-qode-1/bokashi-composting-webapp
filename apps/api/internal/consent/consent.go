@@ -23,6 +23,9 @@ const maxBodyBytes = 1 << 10
 // Purposes in the order they are written.
 var Purposes = []string{"analytics", "personalization", "marketing_email", "marketing_push"}
 
+// PurposePersonalization is the purpose that gates recommendation personalisation.
+const PurposePersonalization = "personalization"
+
 // Decision values stored in consent_event and consent_current.
 const (
 	Granted   = "granted"

@@ -129,6 +129,9 @@ func (r *PgObjectionRepo) Create(ctx context.Context, userID, source string) (Ob
 		return Objection{}, false, err
 	}
 	created := n > 0
+	if _, err := q.DeleteRecSlatesForUser(ctx, userID); err != nil {
+		return Objection{}, false, err
+	}
 	if created {
 		if err := q.EnqueueConsentJob(ctx, store.EnqueueConsentJobParams{
 			DedupKey: "objection:" + uuid.NewString(),

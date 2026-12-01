@@ -196,6 +196,29 @@ components:
     ConsentDecision:
       type: string
       enum: [granted, rejected, withdrawn]
+    RecommendationSlate:
+      type: object
+      required: [basis, consent, arm, reasonCode, items]
+      properties:
+        basis: { type: string, enum: [personalised, non_personalised], description: Which branch produced the slate. }
+        consent:
+          type: object
+          required: [personalisation]
+          properties:
+            personalisation: { type: boolean, description: True only when granted and no open profiling objection. }
+        arm: { type: string, description: "none on the non-personalised branch." }
+        reasonCode: { type: string }
+        items:
+          type: array
+          items:
+            type: object
+            required: [contentType, contentId, contentVersion, slotRank, reasonCode]
+            properties:
+              contentType: { type: string, enum: [tutorial, faq] }
+              contentId: { type: string }
+              contentVersion: { type: integer, minimum: 1 }
+              slotRank: { type: integer, minimum: 1 }
+              reasonCode: { type: string }
     ConsentState:
       type: object
       required: [policyVersion, consents]
@@ -782,6 +805,27 @@ paths:
           content:
             application/json:
               schema: { $ref: "#/components/schemas/Me" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+
+  /api/me/recommendations:
+    get:
+      tags: [consent]
+      summary: Recommendation slate for the signed-in user
+      description: >
+        The branch is decided on every request from the current consent: a
+        standing personalization grant and no open profiling objection allow the
+        personalised basis; no record, a rejection, a withdrawal or an objection
+        return the non-personalised slate, built from content-level signals
+        only, without reading the learner's activity. A consent change applies
+        to the next request. Withdrawing personalization or objecting deletes the
+        learner's stored slates in the same request.
+      security: [{ session: [] }]
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/RecommendationSlate" }
         "401": { $ref: "#/components/responses/Unauthorized" }
 
   /api/me/consent:

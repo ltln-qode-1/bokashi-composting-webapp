@@ -192,6 +192,52 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/me/recommendations": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Recommendation slate for the signed-in user
+         * @description The branch is decided on every request from the current consent: a
+         *     standing personalization grant and no open profiling objection allow the
+         *     personalised basis; no record, a rejection, a withdrawal or an objection
+         *     return the non-personalised slate, built from content-level signals
+         *     only, without reading the learner's activity. A consent change applies
+         *     to the next request. Withdrawing personalization or objecting deletes the
+         *     learner's stored slates in the same request.
+         */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["RecommendationSlate"];
+                    };
+                };
+                401: components["responses"]["Unauthorized"];
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/me/consent": {
         parameters: {
             query?: never;
@@ -2304,6 +2350,28 @@ export interface components {
         ConsentPurpose: "analytics" | "personalization" | "marketing_email" | "marketing_push";
         /** @enum {string} */
         ConsentDecision: "granted" | "rejected" | "withdrawn";
+        RecommendationSlate: {
+            /**
+             * @description Which branch produced the slate.
+             * @enum {string}
+             */
+            basis: "personalised" | "non_personalised";
+            consent: {
+                /** @description True only when granted and no open profiling objection. */
+                personalisation: boolean;
+            };
+            /** @description none on the non-personalised branch. */
+            arm: string;
+            reasonCode: string;
+            items: {
+                /** @enum {string} */
+                contentType: "tutorial" | "faq";
+                contentId: string;
+                contentVersion: number;
+                slotRank: number;
+                reasonCode: string;
+            }[];
+        };
         /** @description Only purposes with a recorded decision are listed. */
         ConsentState: {
             policyVersion: string;

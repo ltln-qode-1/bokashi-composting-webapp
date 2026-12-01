@@ -1,0 +1,225 @@
+// Package recommendations serves GET /api/me/recommendations. A learner who has
+// granted personalisation and has no open profiling objection may get a slate
+// ranked from their activity; everyone else gets the non-personalised slate
+// built from content-level signals only. The branch is read on every request,
+// so a consent change takes effect on the next one. Content delivery and
+// progress routes must never import this package (see import_test.go).
+package recommendations
+
+import (
+	"context"
+	"encoding/json"
+	"errors"
+	"log/slog"
+	"net/http"
+
+	"github.com/go-chi/chi/v5"
+	"github.com/jackc/pgx/v5"
+
+	"github.com/ltln/bokashi-composting-webapp/apps/api/internal/app"
+	"github.com/ltln/bokashi-composting-webapp/apps/api/internal/auth"
+	"github.com/ltln/bokashi-composting-webapp/apps/api/internal/bundle"
+	"github.com/ltln/bokashi-composting-webapp/apps/api/internal/consent"
+	"github.com/ltln/bokashi-composting-webapp/apps/api/internal/store"
+)
+
+const slateSize = 5
+
+// Item is one slot of a slate.
+type Item struct {
+	ContentType    string `json:"contentType"`
+	ContentID      string `json:"contentId"`
+	ContentVersion int    `json:"contentVersion"`
+	SlotRank       int    `json:"slotRank"`
+	ReasonCode     string `json:"reasonCode"`
+}
+
+// ConsentView is the consent the slate was decided under.
+type ConsentView struct {
+	Personalisation bool `json:"personalisation"`
+}
+
+// Slate is the GET /api/me/recommendations body.
+type Slate struct {
+	Basis      string      `json:"basis"`
+	Consent    ConsentView `json:"consent"`
+	Arm        string      `json:"arm"`
+	ReasonCode string      `json:"reasonCode"`
+	Items      []Item      `json:"items"`
+}
+
+// Catalog lists content-level candidates in editorial order. It carries no
+// learner data.
+type Catalog interface {
+	Candidates(ctx context.Context) ([]Item, error)
+}
+
+// StateReader is what the branch decision reads: the consent gate and the
+// standing objection, the same reads the consent jobs use.
+type StateReader interface {
+	consent.GateReader
+	GetMarketingObjection(ctx context.Context, userID string) (store.GetMarketingObjectionRow, error)
+}
+
+// Personaliser ranks candidates from the learner's activity. It is only ever
+// called on the personalised branch. Nil means no ranker is wired yet, and the
+// service answers the non-personalised slate.
+type Personaliser interface {
+	Rank(ctx context.Context, userID string, candidates []Item) ([]Item, string, error)
+}
+
+// Service builds slates.
+type Service struct {
+	State        StateReader
+	Catalog      Catalog
+	Personaliser Personaliser
+}
+
+// Build decides the branch and returns the slate for userID.
+func (s *Service) Build(ctx context.Context, userID string) (Slate, error) {
+	granted, err := consent.Allowed(ctx, s.State, userID, consent.PurposePersonalization)
+	if err != nil {
+		return Slate{}, err
+	}
+	objected := false
+	if _, err := s.State.GetMarketingObjection(ctx, userID); err == nil {
+		objected = true
+	} else if !errors.Is(err, pgx.ErrNoRows) {
+		return Slate{}, err
+	}
+	cands, err := s.Catalog.Candidates(ctx)
+	if err != nil {
+		return Slate{}, err
+	}
+	if Decide(granted, objected) == BasisPersonalised && s.Personaliser != nil {
+		items, arm, err := s.Personaliser.Rank(ctx, userID, cands)
+		if err != nil {
+			return Slate{}, err
+		}
+		return Slate{Basis: BasisPersonalised, Consent: ConsentView{Personalisation: true}, Arm: arm, ReasonCode: "personalised", Items: items}, nil
+	}
+	return nonPersonalised(cands, granted && !objected), nil
+}
+
+// nonPersonalised ranks by catalog order only; completions are not read, since
+// whether exclusion is essential is unconfirmed (T-recs-13).
+func nonPersonalised(cands []Item, personalisation bool) Slate {
+	n := len(cands)
+	if n > slateSize {
+		n = slateSize
+	}
+	items := make([]Item, 0, n)
+	for i := 0; i < n; i++ {
+		it := cands[i]
+		it.SlotRank = i + 1
+		it.ReasonCode = ReasonNonPersonalised
+		items = append(items, it)
+	}
+	return Slate{
+		Basis:      BasisNonPersonalised,
+		Consent:    ConsentView{Personalisation: personalisation},
+		Arm:        ArmNone,
+		ReasonCode: ReasonNonPersonalised,
+		Items:      items,
+	}
+}
+
+// BundleCatalog reads candidates from the live content bundle's tutorials and
+// faqs arrays; an entry is an id string or an object with id and version.
+type BundleCatalog struct {
+	Source bundle.Source
+}
+
+// Candidates returns tutorials then FAQs in bundle order.
+func (c BundleCatalog) Candidates(ctx context.Context) ([]Item, error) {
+	b, err := c.Source.Live(ctx)
+	if errors.Is(err, bundle.ErrNotFound) {
+		return []Item{}, nil
+	}
+	if err != nil {
+		return nil, err
+	}
+	var content struct {
+		Tutorials []json.RawMessage `json:"tutorials"`
+		FAQs      []json.RawMessage `json:"faqs"`
+	}
+	if err := json.Unmarshal(b.Content, &content); err != nil {
+		return nil, err
+	}
+	out := []Item{}
+	for _, group := range []struct {
+		kind string
+		raw  []json.RawMessage
+	}{{"tutorial", content.Tutorials}, {"faq", content.FAQs}} {
+		for _, r := range group.raw {
+			id, version := parseEntry(r)
+			if id != "" {
+				out = append(out, Item{ContentType: group.kind, ContentID: id, ContentVersion: version})
+			}
+		}
+	}
+	return out, nil
+}
+
+func parseEntry(r json.RawMessage) (string, int) {
+	var id string
+	if json.Unmarshal(r, &id) == nil {
+		return id, 1
+	}
+	var obj struct {
+		ID      string `json:"id"`
+		Version int    `json:"version"`
+	}
+	if json.Unmarshal(r, &obj) != nil {
+		return "", 0
+	}
+	if obj.Version < 1 {
+		obj.Version = 1
+	}
+	return obj.ID, obj.Version
+}
+
+// Handler serves the recommendations route.
+type Handler struct {
+	Svc *Service // nil means no database: answer 503
+	Log *slog.Logger
+}
+
+// Register mounts the route on r, which is the /api sub-router.
+func Register(r chi.Router, d *app.Deps) {
+	h := &Handler{Log: d.Logger}
+	if h.Log == nil {
+		h.Log = slog.Default()
+	}
+	if d.DB != nil && d.Queries != nil {
+		h.Svc = &Service{
+			State:   d.Queries,
+			Catalog: BundleCatalog{Source: &bundle.PgSource{DB: d.DB}},
+		}
+	}
+	r.With(auth.RequireUser).Get("/me/recommendations", h.get)
+}
+
+func (h *Handler) get(w http.ResponseWriter, r *http.Request) {
+	u, _ := auth.UserFrom(r.Context())
+	if h.Svc == nil {
+		writeJSON(w, http.StatusServiceUnavailable, map[string]string{"error": "database unavailable"})
+		return
+	}
+	slate, err := h.Svc.Build(r.Context(), u.ID.String())
+	if err != nil {
+		if errors.Is(err, context.Canceled) {
+			return
+		}
+		h.Log.Error("recommendations", "path", r.URL.Path, "err", err)
+		writeJSON(w, http.StatusInternalServerError, map[string]string{"error": "internal error"})
+		return
+	}
+	writeJSON(w, http.StatusOK, slate)
+}
+
+func writeJSON(w http.ResponseWriter, status int, v any) {
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(status)
+	_ = json.NewEncoder(w).Encode(v)
+}

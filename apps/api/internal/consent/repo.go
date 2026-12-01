@@ -63,7 +63,11 @@ func (r *PgRepo) Apply(ctx context.Context, userID, source, policy string, desir
 		return 0, err
 	}
 	changes := Plan(current, desired, policy)
+	dropSlates := false
 	for _, c := range changes {
+		if c.Purpose == PurposePersonalization && c.Decision != Granted {
+			dropSlates = true
+		}
 		id := uuid.New()
 		if err := q.InsertConsentEvent(ctx, store.InsertConsentEventParams{
 			ConsentEventID: id,
@@ -82,6 +86,11 @@ func (r *PgRepo) Apply(ctx context.Context, userID, source, policy string, desir
 			ConsentEventID: id,
 			PolicyVersion:  policy,
 		}); err != nil {
+			return 0, err
+		}
+	}
+	if dropSlates {
+		if _, err := q.DeleteRecSlatesForUser(ctx, userID); err != nil {
 			return 0, err
 		}
 	}

@@ -8,6 +8,7 @@ export const admin = {
   nav: [
     { href: "/admin", label: "Tổng quan" },
     { href: "/admin/users", label: "Người dùng" },
+    { href: "/admin/gamification", label: "Huy hiệu" },
   ],
   userMgmt: {
     pageTitle: "Người dùng",

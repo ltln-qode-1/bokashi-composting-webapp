@@ -1,0 +1,83 @@
+{
+  "_about": "Epic BCW-311 only adds a build-time type-check of the generated contract types (packages/contracts/scripts/check-openapi.mjs) and has no user-visible surface. Thinnest honest scenario on the nearest observable surface: the progress API whose contract is checked, written then read back.",
+  "schema_version": "1.1.0",
+  "run_id": "bcw-348-contract-types-progress",
+  "config": {
+    "base_url": "http://localhost:3000",
+    "parallelism": 1,
+    "video": "fail",
+    "default_timeout_ms": 15000
+  },
+  "namespace": {
+    "run_id": "bcw-348-contract-types-progress",
+    "email": "qa+bcw-348-contract-types-progress@example.com",
+    "tag": "QA RUN bcw-348-contract-types-progress"
+  },
+  "scenarios": [
+    {
+      "name": "Progress written through the contract-checked API reads back",
+      "tags": [
+        "contracts",
+        "api",
+        "happy-path"
+      ],
+      "session": true,
+      "steps": [
+        {
+          "kind": "action",
+          "op": "api",
+          "intent": "signed-in user records two sub-steps of setup_2",
+          "method": "PUT",
+          "api_path": "/api/me/progress/setup_2",
+          "body": {
+            "substepsDone": 2
+          },
+          "capture": {
+            "stored_item": "$.item",
+            "stored_done": "$.substepsDone"
+          }
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "the server echoes the item",
+          "expected": {
+            "kind": "capture_equals",
+            "capture_name": "stored_item",
+            "value": "setup_2"
+          }
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "the server stored two sub-steps",
+          "expected": {
+            "kind": "capture_equals",
+            "capture_name": "stored_done",
+            "value": "2"
+          }
+        },
+        {
+          "kind": "action",
+          "op": "api",
+          "intent": "read the progress overview back",
+          "method": "GET",
+          "api_path": "/api/me/progress",
+          "capture": {
+            "readback_done": "$.items[?(@.item=='setup_2')].substepsDone"
+          }
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "the overview shows the stored sub-steps",
+          "expected": {
+            "kind": "capture_equals",
+            "capture_name": "readback_done",
+            "value": "2"
+          }
+        }
+      ]
+    }
+  ]
+}

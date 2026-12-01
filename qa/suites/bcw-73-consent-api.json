@@ -1,0 +1,248 @@
+{
+  "_about": "Epic BCW-73 landed API-only consent surface (GET and PUT /api/me/consent) with no user-visible screen; this is the API-level suite, checking the stored consent rows after each PUT.",
+  "schema_version": "1.1.0",
+  "run_id": "bcw-73-consent-api",
+  "config": {
+    "base_url": "http://localhost:3000",
+    "parallelism": 1,
+    "video": "fail",
+    "default_timeout_ms": 15000
+  },
+  "namespace": {
+    "run_id": "bcw-73-consent-api",
+    "email": "qa+bcw-73-consent-api@example.com",
+    "tag": "QA RUN bcw-73-consent-api"
+  },
+  "scenarios": [
+    {
+      "name": "Accepting all grants every purpose and is stored",
+      "tags": [
+        "consent",
+        "api",
+        "happy-path"
+      ],
+      "session": true,
+      "steps": [
+        {
+          "kind": "action",
+          "op": "api",
+          "intent": "read the current consent state and policy version",
+          "method": "GET",
+          "api_path": "/api/me/consent",
+          "capture": {
+            "policy_version": "$.policyVersion"
+          }
+        },
+        {
+          "kind": "action",
+          "op": "api",
+          "intent": "accept all purposes",
+          "method": "PUT",
+          "api_path": "/api/me/consent",
+          "body": {
+            "policyVersion": "{{policy_version}}",
+            "source": "api",
+            "acceptAll": true
+          },
+          "capture": {
+            "count": "$.consents.length"
+          }
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "all four purposes are listed",
+          "expected": {
+            "kind": "capture_equals",
+            "capture_name": "count",
+            "value": "4"
+          }
+        },
+        {
+          "kind": "action",
+          "op": "shell",
+          "intent": "read the stored marketing_push decision",
+          "script": "check_consent.sh",
+          "args": [
+            "marketing_push"
+          ],
+          "capture": {
+            "stored": "$.decision"
+          }
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "the decision is stored as granted",
+          "expected": {
+            "kind": "capture_equals",
+            "capture_name": "stored",
+            "value": "granted"
+          }
+        }
+      ]
+    },
+    {
+      "name": "Rejecting all records a rejection for every purpose",
+      "tags": [
+        "consent",
+        "api",
+        "happy-path"
+      ],
+      "session": true,
+      "steps": [
+        {
+          "kind": "action",
+          "op": "api",
+          "intent": "read the current consent state and policy version",
+          "method": "GET",
+          "api_path": "/api/me/consent",
+          "capture": {
+            "policy_version": "$.policyVersion"
+          }
+        },
+        {
+          "kind": "action",
+          "op": "api",
+          "intent": "reject all purposes",
+          "method": "PUT",
+          "api_path": "/api/me/consent",
+          "body": {
+            "policyVersion": "{{policy_version}}",
+            "source": "api",
+            "rejectAll": true
+          },
+          "capture": {
+            "count": "$.consents.length"
+          }
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "all four purposes are listed",
+          "expected": {
+            "kind": "capture_equals",
+            "capture_name": "count",
+            "value": "4"
+          }
+        },
+        {
+          "kind": "action",
+          "op": "shell",
+          "intent": "read the stored analytics decision",
+          "script": "check_consent.sh",
+          "args": [
+            "analytics"
+          ],
+          "capture": {
+            "stored": "$.decision"
+          }
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "the decision is stored as rejected",
+          "expected": {
+            "kind": "capture_equals",
+            "capture_name": "stored",
+            "value": "rejected"
+          }
+        }
+      ]
+    },
+    {
+      "name": "A per-purpose decision is stored and a repeat PUT writes no new event",
+      "tags": [
+        "consent",
+        "api",
+        "happy-path"
+      ],
+      "session": true,
+      "steps": [
+        {
+          "kind": "action",
+          "op": "api",
+          "intent": "read the current consent state and policy version",
+          "method": "GET",
+          "api_path": "/api/me/consent",
+          "capture": {
+            "policy_version": "$.policyVersion"
+          }
+        },
+        {
+          "kind": "action",
+          "op": "api",
+          "intent": "grant marketing_email only",
+          "method": "PUT",
+          "api_path": "/api/me/consent",
+          "body": {
+            "policyVersion": "{{policy_version}}",
+            "source": "api",
+            "decisions": {
+              "marketing_email": "granted"
+            }
+          }
+        },
+        {
+          "kind": "action",
+          "op": "shell",
+          "intent": "read the stored decision and event count",
+          "script": "check_consent.sh",
+          "args": [
+            "marketing_email"
+          ],
+          "capture": {
+            "stored": "$.decision",
+            "events_before": "$.events"
+          }
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "the decision is granted",
+          "expected": {
+            "kind": "capture_equals",
+            "capture_name": "stored",
+            "value": "granted"
+          }
+        },
+        {
+          "kind": "action",
+          "op": "api",
+          "intent": "repeat the same PUT",
+          "method": "PUT",
+          "api_path": "/api/me/consent",
+          "body": {
+            "policyVersion": "{{policy_version}}",
+            "source": "api",
+            "decisions": {
+              "marketing_email": "granted"
+            }
+          }
+        },
+        {
+          "kind": "action",
+          "op": "shell",
+          "intent": "read the event count again",
+          "script": "check_consent.sh",
+          "args": [
+            "marketing_email"
+          ],
+          "capture": {
+            "events_after": "$.events"
+          }
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "the repeat appended no consent event",
+          "expected": {
+            "kind": "capture_equals",
+            "capture_name": "events_after",
+            "value": "{{events_before}}"
+          }
+        }
+      ]
+    }
+  ]
+}

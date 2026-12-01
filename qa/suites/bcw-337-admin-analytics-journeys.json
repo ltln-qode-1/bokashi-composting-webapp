@@ -1,0 +1,407 @@
+{
+  "_about": "Epic BCW-129 (analytics-segments: Admin screens): the drop-off and segments screens under /admin/analytics. Different journeys from bcw-111-admin-analytics-screens: admin nav between screens, another range and day, and the segment keys the API returns. A fresh database has no rollup rows, so checks assert echoed parameters, empty states and zero counts, which stay true on repeated runs.",
+  "schema_version": "1.1.0",
+  "run_id": "bcw-337-admin-analytics-journeys",
+  "config": {
+    "base_url": "http://localhost:3000",
+    "parallelism": 1,
+    "video": "fail",
+    "default_timeout_ms": 15000
+  },
+  "namespace": {
+    "run_id": "bcw-337-admin-analytics-journeys",
+    "email": "qa+bcw-337-admin-analytics-journeys@example.com",
+    "tag": "QA RUN bcw-337-admin-analytics-journeys"
+  },
+  "scenarios": [
+    {
+      "name": "Admin moves from the drop-off screen to the segments screen through the admin nav and the server answers for the same day",
+      "tags": [
+        "analytics",
+        "admin",
+        "happy-path"
+      ],
+      "session": true,
+      "setup": [
+        {
+          "kind": "action",
+          "op": "shell",
+          "intent": "make the QA user an admin",
+          "script": "seed_users.sh",
+          "args": [
+            "{{run_id}}"
+          ]
+        }
+      ],
+      "steps": [
+        {
+          "kind": "action",
+          "op": "navigate",
+          "intent": "open the drop-off screen as admin",
+          "url": "/admin/analytics/drop-off"
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "precondition: the admin session landed on the drop-off screen",
+          "expected": {
+            "kind": "url_contains",
+            "url": "/admin/analytics/drop-off"
+          }
+        },
+        {
+          "kind": "action",
+          "op": "click",
+          "intent": "follow the Phân nhóm link in the admin nav",
+          "target": {
+            "by": "role",
+            "role": "link",
+            "name": "Phân nhóm"
+          }
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "the segments screen is open",
+          "expected": {
+            "kind": "url_contains",
+            "url": "/admin/analytics/segments"
+          }
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "the segments day filter is shown",
+          "expected": {
+            "kind": "visible",
+            "target": {
+              "by": "testid",
+              "name": "segments-day"
+            }
+          }
+        },
+        {
+          "kind": "action",
+          "op": "fill",
+          "intent": "pick a day with no rollup",
+          "target": {
+            "by": "testid",
+            "name": "segments-day"
+          },
+          "value": "2000-03-04"
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "the day filter holds the picked day",
+          "expected": {
+            "kind": "value_equals",
+            "target": {
+              "by": "testid",
+              "name": "segments-day"
+            },
+            "value": "2000-03-04"
+          }
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "a day with no rollup shows the empty state",
+          "expected": {
+            "kind": "visible",
+            "target": {
+              "by": "testid",
+              "name": "segments-empty"
+            }
+          }
+        },
+        {
+          "kind": "action",
+          "op": "api",
+          "intent": "admin reads the segment counts for that day",
+          "method": "GET",
+          "api_path": "/api/admin/analytics/segments?day=2000-03-04",
+          "status": 200,
+          "capture": {
+            "day": "$.day",
+            "new_count": "$.counts.new",
+            "at_risk_count": "$.counts.at_risk",
+            "churned_count": "$.counts.churned"
+          }
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "the server echoes the picked day",
+          "expected": {
+            "kind": "capture_equals",
+            "capture_name": "day",
+            "value": "2000-03-04"
+          }
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "the server reports zero at-risk users for an empty day",
+          "expected": {
+            "kind": "capture_equals",
+            "capture_name": "at_risk_count",
+            "value": "0"
+          }
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "the server reports zero churned users for an empty day",
+          "expected": {
+            "kind": "capture_equals",
+            "capture_name": "churned_count",
+            "value": "0"
+          }
+        }
+      ],
+      "teardown": []
+    },
+    {
+      "name": "Admin changes the drop-off tutorial and range and the server echoes them",
+      "tags": [
+        "analytics",
+        "admin",
+        "happy-path"
+      ],
+      "session": true,
+      "setup": [
+        {
+          "kind": "action",
+          "op": "shell",
+          "intent": "make the QA user an admin",
+          "script": "seed_users.sh",
+          "args": [
+            "{{run_id}}"
+          ]
+        }
+      ],
+      "steps": [
+        {
+          "kind": "action",
+          "op": "navigate",
+          "intent": "open the drop-off screen as admin",
+          "url": "/admin/analytics/drop-off"
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "precondition: we are on the drop-off screen",
+          "expected": {
+            "kind": "url_contains",
+            "url": "/admin/analytics/drop-off"
+          }
+        },
+        {
+          "kind": "action",
+          "op": "fill",
+          "intent": "set the range start",
+          "target": {
+            "by": "testid",
+            "name": "dropoff-from"
+          },
+          "value": "2026-03-01"
+        },
+        {
+          "kind": "action",
+          "op": "fill",
+          "intent": "set the range end",
+          "target": {
+            "by": "testid",
+            "name": "dropoff-to"
+          },
+          "value": "2026-03-14"
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "the start field holds the picked day",
+          "expected": {
+            "kind": "value_equals",
+            "target": {
+              "by": "testid",
+              "name": "dropoff-from"
+            },
+            "value": "2026-03-01"
+          }
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "the end field holds the picked day",
+          "expected": {
+            "kind": "value_equals",
+            "target": {
+              "by": "testid",
+              "name": "dropoff-to"
+            },
+            "value": "2026-03-14"
+          }
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "the window summary is shown",
+          "expected": {
+            "kind": "visible",
+            "target": {
+              "by": "testid",
+              "name": "dropoff-window"
+            }
+          }
+        },
+        {
+          "kind": "action",
+          "op": "api",
+          "intent": "admin reads the funnel for the same range",
+          "method": "GET",
+          "api_path": "/api/admin/analytics/funnels/bokashi-setup?from=2026-03-01&to=2026-03-14",
+          "status": 200,
+          "capture": {
+            "tutorial_id": "$.tutorialId",
+            "from_day": "$.from",
+            "to_day": "$.to"
+          }
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "the server echoes the tutorial",
+          "expected": {
+            "kind": "capture_equals",
+            "capture_name": "tutorial_id",
+            "value": "bokashi-setup"
+          }
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "the server echoes the start day",
+          "expected": {
+            "kind": "capture_equals",
+            "capture_name": "from_day",
+            "value": "2026-03-01"
+          }
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "the server echoes the end day",
+          "expected": {
+            "kind": "capture_equals",
+            "capture_name": "to_day",
+            "value": "2026-03-14"
+          }
+        }
+      ],
+      "teardown": []
+    },
+    {
+      "name": "Admin sees the segment names the API returns, seven segments and both day bases",
+      "tags": [
+        "analytics",
+        "admin",
+        "api",
+        "happy-path"
+      ],
+      "session": true,
+      "setup": [
+        {
+          "kind": "action",
+          "op": "shell",
+          "intent": "make the QA user an admin",
+          "script": "seed_users.sh",
+          "args": [
+            "{{run_id}}"
+          ]
+        }
+      ],
+      "steps": [
+        {
+          "kind": "action",
+          "op": "navigate",
+          "intent": "open the segments screen as admin",
+          "url": "/admin/analytics/segments"
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "precondition: we are on the segments screen",
+          "expected": {
+            "kind": "url_contains",
+            "url": "/admin/analytics/segments"
+          }
+        },
+        {
+          "kind": "action",
+          "op": "fill",
+          "intent": "pick a day with no rollup",
+          "target": {
+            "by": "testid",
+            "name": "segments-day"
+          },
+          "value": "2000-05-06"
+        },
+        {
+          "kind": "action",
+          "op": "api",
+          "intent": "admin reads the counts for that day",
+          "method": "GET",
+          "api_path": "/api/admin/analytics/segments?day=2000-05-06",
+          "status": 200,
+          "capture": {
+            "counts": "$.counts",
+            "tz_count": "$.dayBasisCounts.account_tz",
+            "utc_count": "$.dayBasisCounts.utc_fallback"
+          }
+        },
+        {
+          "kind": "action",
+          "op": "transform",
+          "intent": "list the segment keys the API returned, sorted",
+          "from_capture": "counts",
+          "expr": "keys | sort | join(\",\")",
+          "capture": {
+            "segment_keys": "$"
+          }
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "the API returns exactly the documented segment keys",
+          "expected": {
+            "kind": "capture_equals",
+            "capture_name": "segment_keys",
+            "value": "activated,at_risk,churned,dormant,engaged,new,power"
+          }
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "the account-timezone basis is zero for an empty day",
+          "expected": {
+            "kind": "capture_equals",
+            "capture_name": "tz_count",
+            "value": "0"
+          }
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "the UTC-fallback basis is zero for an empty day",
+          "expected": {
+            "kind": "capture_equals",
+            "capture_name": "utc_count",
+            "value": "0"
+          }
+        }
+      ],
+      "teardown": []
+    }
+  ]
+}

@@ -1,0 +1,274 @@
+{
+  "_about": "Epic BCW-52 shipped the rule-builder admin screens (badge, challenge, streak settings, condition builder, publish panel) on top of the rules admin API; this API-level suite drives what the builder saves: create a rule, edit its draft, publish it and read it back, and have an invalid rule rejected.",
+  "schema_version": "1.1.0",
+  "run_id": "bcw-320-rule-builder-api",
+  "config": {
+    "base_url": "http://localhost:3000",
+    "parallelism": 1,
+    "video": "fail",
+    "default_timeout_ms": 15000
+  },
+  "namespace": {
+    "run_id": "bcw-320-rule-builder-api",
+    "email": "qa+bcw-320-rule-builder-api@example.com",
+    "tag": "QA RUN bcw-320-rule-builder-api"
+  },
+  "scenarios": [
+    {
+      "name": "Admin creates, edits, publishes and reads back a badge rule",
+      "tags": [
+        "gamification",
+        "admin",
+        "api",
+        "happy-path"
+      ],
+      "session": true,
+      "setup": [
+        {
+          "kind": "action",
+          "op": "shell",
+          "intent": "make the QA user an admin",
+          "script": "seed_users.sh",
+          "args": [
+            "{{run_id}}"
+          ]
+        }
+      ],
+      "steps": [
+        {
+          "kind": "action",
+          "op": "api",
+          "intent": "admin creates a badge rule",
+          "method": "POST",
+          "api_path": "/api/admin/gamification/rules",
+          "body": {
+            "body": {
+              "id": "{{run_id}}-rule",
+              "version": 1,
+              "dsl": "1",
+              "kind": "badge",
+              "event": "step_complete",
+              "condition": {
+                "type": "count",
+                "metric": "count",
+                "min": 3
+              },
+              "reward": {
+                "type": "badge",
+                "badgeId": "{{run_id}}-badge"
+              },
+              "repeatability": "once"
+            }
+          },
+          "capture": {
+            "rule_id": "$.id",
+            "kind": "$.kind",
+            "draft": "$.draftVersion",
+            "current": "$.currentVersion"
+          }
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "the new rule is a badge",
+          "expected": {
+            "kind": "capture_equals",
+            "capture_name": "kind",
+            "value": "badge"
+          }
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "it starts as an unpublished draft v1",
+          "expected": {
+            "kind": "capture_equals",
+            "capture_name": "draft",
+            "value": "1"
+          }
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "nothing is published yet",
+          "expected": {
+            "kind": "capture_equals",
+            "capture_name": "current",
+            "value": "0"
+          }
+        },
+        {
+          "kind": "action",
+          "op": "api",
+          "intent": "admin edits the draft threshold",
+          "method": "PUT",
+          "api_path": "/api/admin/gamification/rules/{{rule_id}}/draft",
+          "body": {
+            "body": {
+              "id": "{{run_id}}-rule",
+              "version": 1,
+              "dsl": "1",
+              "kind": "badge",
+              "event": "step_complete",
+              "condition": {
+                "type": "count",
+                "metric": "count",
+                "min": 5
+              },
+              "reward": {
+                "type": "badge",
+                "badgeId": "{{run_id}}-badge"
+              },
+              "repeatability": "once"
+            }
+          },
+          "capture": {
+            "edited_min": "$.versions[0].body.condition.min"
+          }
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "the draft carries the new threshold",
+          "expected": {
+            "kind": "capture_equals",
+            "capture_name": "edited_min",
+            "value": "5"
+          }
+        },
+        {
+          "kind": "action",
+          "op": "api",
+          "intent": "admin publishes the draft",
+          "method": "POST",
+          "api_path": "/api/admin/gamification/rules/{{rule_id}}/publish",
+          "capture": {
+            "pub_current": "$.currentVersion",
+            "pub_draft": "$.draftVersion"
+          }
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "version 1 is now live",
+          "expected": {
+            "kind": "capture_equals",
+            "capture_name": "pub_current",
+            "value": "1"
+          }
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "no draft remains",
+          "expected": {
+            "kind": "capture_equals",
+            "capture_name": "pub_draft",
+            "value": "0"
+          }
+        },
+        {
+          "kind": "action",
+          "op": "api",
+          "intent": "admin reopens the rule",
+          "method": "GET",
+          "api_path": "/api/admin/gamification/rules/{{rule_id}}",
+          "capture": {
+            "v_status": "$.versions[0].status",
+            "v_min": "$.versions[0].body.condition.min"
+          }
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "the stored version is published",
+          "expected": {
+            "kind": "capture_equals",
+            "capture_name": "v_status",
+            "value": "published"
+          }
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "the published rule keeps the edited threshold",
+          "expected": {
+            "kind": "capture_equals",
+            "capture_name": "v_min",
+            "value": "5"
+          }
+        },
+        {
+          "kind": "action",
+          "op": "api",
+          "intent": "admin removes the QA rule",
+          "method": "DELETE",
+          "api_path": "/api/admin/gamification/rules/{{rule_id}}"
+        }
+      ]
+    },
+    {
+      "name": "Admin sees an invalid rule rejected with a validation error",
+      "tags": [
+        "gamification",
+        "admin",
+        "api",
+        "validation"
+      ],
+      "session": true,
+      "setup": [
+        {
+          "kind": "action",
+          "op": "shell",
+          "intent": "make the QA user an admin",
+          "script": "seed_users.sh",
+          "args": [
+            "{{run_id}}"
+          ]
+        }
+      ],
+      "steps": [
+        {
+          "kind": "action",
+          "op": "api",
+          "intent": "admin submits a rule with an impossible threshold",
+          "method": "POST",
+          "api_path": "/api/admin/gamification/rules",
+          "body": {
+            "body": {
+              "id": "{{run_id}}-bad",
+              "version": 1,
+              "dsl": "1",
+              "kind": "badge",
+              "event": "step_complete",
+              "condition": {
+                "type": "count",
+                "metric": "count",
+                "min": 0
+              },
+              "reward": {
+                "type": "badge",
+                "badgeId": "{{run_id}}-badge"
+              },
+              "repeatability": "once"
+            }
+          },
+          "capture": {
+            "err": "$.error"
+          },
+          "status": 422
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "the API reports a validation failure",
+          "expected": {
+            "kind": "capture_equals",
+            "capture_name": "err",
+            "value": "validation_failed"
+          }
+        }
+      ]
+    }
+  ]
+}

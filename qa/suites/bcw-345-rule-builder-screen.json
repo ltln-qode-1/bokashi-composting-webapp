@@ -97,6 +97,19 @@
         {
           "kind": "assert",
           "op": "assert",
+          "intent": "the saved rule's heading appears once the save finishes",
+          "expected": {
+            "kind": "visible",
+            "target": {
+              "by": "role",
+              "role": "heading",
+              "name": "{{run_id}}-ui"
+            }
+          }
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
           "intent": "the saved rule's page shows our rule key",
           "expected": {
             "kind": "text_present",
@@ -118,7 +131,7 @@
           "op": "transform",
           "intent": "pick the rule the screen created",
           "from_capture": "rules",
-          "expr": "[.[] | select(.key == \"bcw-345-rule-builder-screen-ui\")][0]",
+          "expr": "[.[] | select(.key | endswith(\"-ui\"))] | sort_by(.createdAt) | last",
           "capture": {
             "saved_id": "$.id",
             "saved_kind": "$.kind",
@@ -174,7 +187,7 @@
           "expected": {
             "kind": "capture_equals",
             "capture_name": "stored_badge",
-            "value": "bcw-345-rule-builder-screen-badge"
+            "value": "{{run_id}}-badge"
           }
         },
         {

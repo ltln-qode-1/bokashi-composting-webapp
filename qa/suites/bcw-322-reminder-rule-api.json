@@ -1,0 +1,197 @@
+{
+  "_about": "Epic BCW-69 left no card text in the repo; the closest reachable surface is the admin reminder-rule API. This suite drives create, publish a new version and disable as an admin, checking each observable outcome. If BCW-69 shipped no HTTP behavior, this is the smallest honest suite.",
+  "schema_version": "1.1.0",
+  "run_id": "bcw-322-reminder-rule-api",
+  "config": {
+    "base_url": "http://localhost:3000",
+    "parallelism": 1,
+    "video": "fail",
+    "default_timeout_ms": 15000
+  },
+  "namespace": {
+    "run_id": "bcw-322-reminder-rule-api",
+    "email": "qa+bcw-322-reminder-rule-api@example.com",
+    "tag": "QA RUN bcw-322-reminder-rule-api"
+  },
+  "scenarios": [
+    {
+      "name": "Admin creates, republishes and disables a reminder rule",
+      "tags": [
+        "reminders",
+        "admin",
+        "api",
+        "happy-path"
+      ],
+      "session": true,
+      "setup": [
+        {
+          "kind": "action",
+          "op": "shell",
+          "intent": "make the QA user an admin",
+          "script": "seed_users.sh",
+          "args": [
+            "{{run_id}}"
+          ]
+        }
+      ],
+      "steps": [
+        {
+          "kind": "action",
+          "op": "api",
+          "intent": "admin creates an enabled reminder rule",
+          "method": "POST",
+          "api_path": "/api/admin/reminder-rules",
+          "body": {
+            "ruleId": "{{run_id}}-rule",
+            "name": "QA RUN {{run_id}} rule",
+            "category": "inactivity",
+            "enabled": true,
+            "definition": {
+              "threshold": 0.5,
+              "maxPerDay": 2,
+              "minGapHours": 6,
+              "sequence": [
+                {
+                  "delaySeconds": 3600,
+                  "channel": "push",
+                  "templateKey": "inactivity_nudge"
+                }
+              ]
+            }
+          },
+          "capture": {
+            "rid": "$.ruleId",
+            "cur": "$.currentVersion",
+            "en": "$.enabled"
+          }
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "the rule starts at version 1",
+          "expected": {
+            "kind": "capture_equals",
+            "capture_name": "cur",
+            "value": "1"
+          }
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "the rule is enabled",
+          "expected": {
+            "kind": "capture_equals",
+            "capture_name": "en",
+            "value": "true"
+          }
+        },
+        {
+          "kind": "action",
+          "op": "api",
+          "intent": "admin publishes version 2 with a tighter cap",
+          "method": "POST",
+          "api_path": "/api/admin/reminder-rules/{{rid}}/versions",
+          "body": {
+            "expectedVersion": 1,
+            "definition": {
+              "threshold": 0.5,
+              "maxPerDay": 1,
+              "minGapHours": 12,
+              "sequence": [
+                {
+                  "delaySeconds": 3600,
+                  "channel": "push",
+                  "templateKey": "inactivity_nudge"
+                }
+              ]
+            }
+          },
+          "capture": {
+            "ver": "$.version"
+          }
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "the new version is 2",
+          "expected": {
+            "kind": "capture_equals",
+            "capture_name": "ver",
+            "value": "2"
+          }
+        },
+        {
+          "kind": "action",
+          "op": "api",
+          "intent": "admin reads the rule back",
+          "method": "GET",
+          "api_path": "/api/admin/reminder-rules/{{rid}}",
+          "capture": {
+            "cur2": "$.currentVersion",
+            "nver": "$.versions.length"
+          }
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "the rule reports version 2 as current",
+          "expected": {
+            "kind": "capture_equals",
+            "capture_name": "cur2",
+            "value": "2"
+          }
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "both versions are kept",
+          "expected": {
+            "kind": "capture_equals",
+            "capture_name": "nver",
+            "value": "2"
+          }
+        },
+        {
+          "kind": "action",
+          "op": "api",
+          "intent": "admin disables the rule",
+          "method": "POST",
+          "api_path": "/api/admin/reminder-rules/{{rid}}/disable",
+          "capture": {
+            "en2": "$.enabled"
+          }
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "the rule is now disabled",
+          "expected": {
+            "kind": "capture_equals",
+            "capture_name": "en2",
+            "value": "false"
+          }
+        },
+        {
+          "kind": "action",
+          "op": "api",
+          "intent": "admin reads the rule after disabling",
+          "method": "GET",
+          "api_path": "/api/admin/reminder-rules/{{rid}}",
+          "capture": {
+            "en3": "$.enabled"
+          }
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "the disabled state persisted",
+          "expected": {
+            "kind": "capture_equals",
+            "capture_name": "en3",
+            "value": "false"
+          }
+        }
+      ]
+    }
+  ]
+}

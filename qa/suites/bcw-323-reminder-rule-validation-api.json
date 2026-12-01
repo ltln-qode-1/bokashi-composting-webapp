@@ -1,0 +1,147 @@
+{
+  "_about": "Epic BCW-111 left no card text in the repo; the closest reachable surface is the admin reminder-rule API. This suite drives a rule saved disabled without a threshold (allowed only while disabled) and a version publish; refusal paths are not asserted because the suite cannot assert HTTP status. If BCW-111 shipped no HTTP behavior, this is the smallest honest suite.",
+  "schema_version": "1.1.0",
+  "run_id": "bcw-323-reminder-rule-validation-api",
+  "config": {
+    "base_url": "http://localhost:3000",
+    "parallelism": 1,
+    "video": "fail",
+    "default_timeout_ms": 15000
+  },
+  "namespace": {
+    "run_id": "bcw-323-reminder-rule-validation-api",
+    "email": "qa+bcw-323-reminder-rule-validation-api@example.com",
+    "tag": "QA RUN bcw-323-reminder-rule-validation-api"
+  },
+  "scenarios": [
+    {
+      "name": "Admin saves an incomplete rule disabled and publishes a new version",
+      "tags": [
+        "reminders",
+        "admin",
+        "api",
+        "validation"
+      ],
+      "session": true,
+      "setup": [
+        {
+          "kind": "action",
+          "op": "shell",
+          "intent": "make the QA user an admin",
+          "script": "seed_users.sh",
+          "args": [
+            "{{run_id}}"
+          ]
+        }
+      ],
+      "steps": [
+        {
+          "kind": "action",
+          "op": "api",
+          "intent": "admin saves a rule disabled without a threshold",
+          "method": "POST",
+          "api_path": "/api/admin/reminder-rules",
+          "body": {
+            "ruleId": "{{run_id}}-rule",
+            "name": "QA RUN {{run_id}} rule",
+            "category": "inactivity",
+            "enabled": false,
+            "definition": {
+              "threshold": null,
+              "maxPerDay": null,
+              "minGapHours": null,
+              "sequence": [
+                {
+                  "delaySeconds": 3600,
+                  "channel": "push",
+                  "templateKey": "inactivity_nudge"
+                }
+              ]
+            }
+          },
+          "capture": {
+            "rid": "$.ruleId",
+            "en": "$.enabled",
+            "cur": "$.currentVersion"
+          }
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "the draft-like rule is disabled",
+          "expected": {
+            "kind": "capture_equals",
+            "capture_name": "en",
+            "value": "false"
+          }
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "it starts at version 1",
+          "expected": {
+            "kind": "capture_equals",
+            "capture_name": "cur",
+            "value": "1"
+          }
+        },
+        {
+          "kind": "action",
+          "op": "api",
+          "intent": "admin publishes version 2 for the rule",
+          "method": "POST",
+          "api_path": "/api/admin/reminder-rules/{{rid}}/versions",
+          "body": {
+            "expectedVersion": 1,
+            "enabled": false,
+            "definition": {
+              "threshold": 0.7,
+              "maxPerDay": 3,
+              "minGapHours": 4,
+              "sequence": [
+                {
+                  "delaySeconds": 3600,
+                  "channel": "push",
+                  "templateKey": "inactivity_nudge"
+                }
+              ]
+            }
+          },
+          "capture": {
+            "ver": "$.version"
+          }
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "version 2 is accepted",
+          "expected": {
+            "kind": "capture_equals",
+            "capture_name": "ver",
+            "value": "2"
+          }
+        },
+        {
+          "kind": "action",
+          "op": "api",
+          "intent": "admin reads the rule back",
+          "method": "GET",
+          "api_path": "/api/admin/reminder-rules/{{rid}}",
+          "capture": {
+            "cur2": "$.currentVersion"
+          }
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "version 2 is current",
+          "expected": {
+            "kind": "capture_equals",
+            "capture_name": "cur2",
+            "value": "2"
+          }
+        }
+      ]
+    }
+  ]
+}

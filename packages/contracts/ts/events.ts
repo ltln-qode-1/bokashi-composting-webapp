@@ -18,6 +18,10 @@ export const EventType = {
   Checkin: "checkin",
   /** A badge was earned. Takes no feature target. */
   BadgeEarned: "badge_earned",
+  /** A recommendation was rendered to the learner. Takes no feature target; the recommendation properties travel in the event body. */
+  RecommendationShown: "recommendation_shown",
+  /** A shown recommendation was clicked. Takes no feature target; the recommendation properties travel in the event body. */
+  RecommendationClicked: "recommendation_clicked",
 } as const;
 export type EventType = (typeof EventType)[keyof typeof EventType];
 
@@ -46,6 +50,8 @@ export const EVENT_TYPES: readonly EventType[] = [
   "faq_complete",
   "checkin",
   "badge_earned",
+  "recommendation_shown",
+  "recommendation_clicked",
 ];
 
 /** Every feature target, in contract order. */
@@ -72,6 +78,8 @@ export const ALLOWED_TARGETS: { readonly [K in EventType]: readonly FeatureTarge
   faq_complete: ["FAQ_1_Smell", "FAQ_2_Maggots", "FAQ_3_Liquid", "FAQ_4_Mold", "FAQ_5_Disposal"],
   checkin: [],
   badge_earned: [],
+  recommendation_shown: [],
+  recommendation_clicked: [],
 };
 
 /** Which app tab each target belongs to (used to colour admin charts). */
@@ -97,7 +105,9 @@ export type TrackedEvent =
   | { eventType: "step_complete"; featureTarget?: "3D_Setup_Layer1" | "3D_Setup_Layer2" | "3D_Setup_Layer3" }
   | { eventType: "faq_complete"; featureTarget?: "FAQ_1_Smell" | "FAQ_2_Maggots" | "FAQ_3_Liquid" | "FAQ_4_Mold" | "FAQ_5_Disposal" }
   | { eventType: "checkin"; featureTarget?: undefined }
-  | { eventType: "badge_earned"; featureTarget?: undefined };
+  | { eventType: "badge_earned"; featureTarget?: undefined }
+  | { eventType: "recommendation_shown"; featureTarget?: undefined }
+  | { eventType: "recommendation_clicked"; featureTarget?: undefined };
 
 /** Reports whether eventType/featureTarget form an allowed combination. */
 export function isValidEvent(eventType: string, featureTarget?: string | null): boolean {

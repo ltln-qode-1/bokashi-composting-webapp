@@ -10,14 +10,16 @@ type FeatureTarget string
 
 // Event types.
 const (
-	EventPageView     EventType = "page_view"
-	EventSwitchTab    EventType = "switch_tab"
-	EventView3DStep   EventType = "view_3d_step"
-	EventClickFAQ3D   EventType = "click_faq_3d"
-	EventStepComplete EventType = "step_complete"
-	EventFAQComplete  EventType = "faq_complete"
-	EventCheckin      EventType = "checkin"
-	EventBadgeEarned  EventType = "badge_earned"
+	EventPageView              EventType = "page_view"
+	EventSwitchTab             EventType = "switch_tab"
+	EventView3DStep            EventType = "view_3d_step"
+	EventClickFAQ3D            EventType = "click_faq_3d"
+	EventStepComplete          EventType = "step_complete"
+	EventFAQComplete           EventType = "faq_complete"
+	EventCheckin               EventType = "checkin"
+	EventBadgeEarned           EventType = "badge_earned"
+	EventRecommendationShown   EventType = "recommendation_shown"
+	EventRecommendationClicked EventType = "recommendation_clicked"
 )
 
 // Feature targets.
@@ -35,7 +37,7 @@ const (
 )
 
 // EventTypes lists every event type in contract order.
-var EventTypes = []EventType{EventPageView, EventSwitchTab, EventView3DStep, EventClickFAQ3D, EventStepComplete, EventFAQComplete, EventCheckin, EventBadgeEarned}
+var EventTypes = []EventType{EventPageView, EventSwitchTab, EventView3DStep, EventClickFAQ3D, EventStepComplete, EventFAQComplete, EventCheckin, EventBadgeEarned, EventRecommendationShown, EventRecommendationClicked}
 
 // FeatureTargets lists every feature target in contract order.
 var FeatureTargets = []FeatureTarget{TargetTab1Setup, TargetTab2FAQ, TargetSetupLayer1, TargetSetupLayer2, TargetSetupLayer3, TargetFAQ1Smell, TargetFAQ2Maggots, TargetFAQ3Liquid, TargetFAQ4Mold, TargetFAQ5Disposal}
@@ -103,6 +105,10 @@ func Valid(eventType, target string) bool {
 	case EventCheckin:
 		return target == ""
 	case EventBadgeEarned:
+		return target == ""
+	case EventRecommendationShown:
+		return target == ""
+	case EventRecommendationClicked:
 		return target == ""
 	}
 	return false

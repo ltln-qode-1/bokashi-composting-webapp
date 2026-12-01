@@ -48,6 +48,18 @@
       "name": "BadgeEarned",
       "description": "A badge was earned. Takes no feature target.",
       "targets": []
+    },
+    {
+      "value": "recommendation_shown",
+      "name": "RecommendationShown",
+      "description": "A recommendation was rendered to the learner. Takes no feature target; the recommendation properties travel in the event body.",
+      "targets": []
+    },
+    {
+      "value": "recommendation_clicked",
+      "name": "RecommendationClicked",
+      "description": "A shown recommendation was clicked. Takes no feature target; the recommendation properties travel in the event body.",
+      "targets": []
     }
   ],
   "featureTargets": [

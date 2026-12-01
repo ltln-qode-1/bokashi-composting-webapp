@@ -23,6 +23,10 @@ func TestValid(t *testing.T) {
 		{"checkin", "Tab_1_Setup", false},
 		{"badge_earned", "", true},
 		{"badge_earned", "FAQ_1_Smell", false},
+		{"recommendation_shown", "", true},
+		{"recommendation_shown", "FAQ_1_Smell", false},
+		{"recommendation_clicked", "", true},
+		{"recommendation_clicked", "Tab_1_Setup", false},
 		{"nope", "", false},
 	}
 	for _, c := range cases {
@@ -30,7 +34,7 @@ func TestValid(t *testing.T) {
 			t.Errorf("Valid(%q, %q) = %v, want %v", c.typ, c.target, got, c.want)
 		}
 	}
-	if len(EventTypes) != 8 || len(FeatureTargets) != 10 {
-		t.Fatalf("got %d types / %d targets, want 8 / 10", len(EventTypes), len(FeatureTargets))
+	if len(EventTypes) != 10 || len(FeatureTargets) != 10 {
+		t.Fatalf("got %d types / %d targets, want 10 / 10", len(EventTypes), len(FeatureTargets))
 	}
 }

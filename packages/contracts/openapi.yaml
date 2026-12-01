@@ -90,7 +90,7 @@ components:
               earnedAt: { type: string, format: date-time }
     EventType:
       type: string
-      enum: [page_view, switch_tab, view_3d_step, click_faq_3d, step_complete, faq_complete, checkin, badge_earned]
+      enum: [page_view, switch_tab, view_3d_step, click_faq_3d, step_complete, faq_complete, checkin, badge_earned, recommendation_shown, recommendation_clicked]
     FeatureTarget:
       type: string
       enum:

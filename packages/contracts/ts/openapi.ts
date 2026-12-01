@@ -848,7 +848,7 @@ export interface components {
             }[];
         };
         /** @enum {string} */
-        EventType: "page_view" | "switch_tab" | "view_3d_step" | "click_faq_3d" | "step_complete" | "faq_complete" | "checkin" | "badge_earned";
+        EventType: "page_view" | "switch_tab" | "view_3d_step" | "click_faq_3d" | "step_complete" | "faq_complete" | "checkin" | "badge_earned" | "recommendation_shown" | "recommendation_clicked";
         /** @enum {string} */
         FeatureTarget: "Tab_1_Setup" | "Tab_2_FAQ" | "3D_Setup_Layer1" | "3D_Setup_Layer2" | "3D_Setup_Layer3" | "FAQ_1_Smell" | "FAQ_2_Maggots" | "FAQ_3_Liquid" | "FAQ_4_Mold" | "FAQ_5_Disposal";
         Me: {

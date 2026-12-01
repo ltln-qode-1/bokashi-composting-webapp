@@ -46,6 +46,7 @@ func NewRouter(d *app.Deps) http.Handler {
 		progress.Register(api, d)
 		consent.Register(api, d)
 		reminders.Register(api, d)
+		reminders.RegisterRules(api, d)
 	})
 
 	r.NotFound(func(w http.ResponseWriter, _ *http.Request) {

@@ -904,6 +904,295 @@ export interface paths {
         };
         trace?: never;
     };
+    "/api/admin/reminder-rules": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List reminder rules, newest first
+         */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ReminderRuleList"];
+                    };
+                };
+                401: components["responses"]["Unauthorized"];
+                403: components["responses"]["Forbidden"];
+            };
+        };
+        put?: never;
+        /**
+         * Create a reminder rule with its version 1
+         * @description Appends one audit row in the same transaction. 422 threshold_missing
+         *     or frequency_cap_missing when enabled with a null threshold or cap.
+         *     A signed-in non-admin gets 403 and a denied audit row.
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["ReminderRuleCreate"];
+                };
+            };
+            responses: {
+                /** @description Created. */
+                201: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ReminderRuleDetail"];
+                    };
+                };
+                /** @description Invalid body. */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                401: components["responses"]["Unauthorized"];
+                403: components["responses"]["Forbidden"];
+                /** @description rule_exists. */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description threshold_missing or frequency_cap_missing. */
+                422: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/admin/reminder-rules/{ruleId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * One reminder rule with all its versions
+         */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    ruleId: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ReminderRuleDetail"];
+                    };
+                };
+                401: components["responses"]["Unauthorized"];
+                403: components["responses"]["Forbidden"];
+                /** @description rule_not_found. */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/admin/reminder-rules/{ruleId}/versions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Publish a new immutable version
+         * @description The version is the previous one plus 1. The older versions are
+         *     superseded and their pending reminders are cancelled with
+         *     rule_version_superseded; cancelledPending is that count. 409
+         *     version_conflict when expectedVersion is not the current version.
+         *     One audit row is appended in the same transaction.
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    ruleId: string;
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["ReminderVersionPublish"];
+                };
+            };
+            responses: {
+                /** @description Created. */
+                201: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ReminderPublishResult"];
+                    };
+                };
+                /** @description Invalid body. */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                401: components["responses"]["Unauthorized"];
+                403: components["responses"]["Forbidden"];
+                /** @description rule_not_found. */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description version_conflict. */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description threshold_missing or frequency_cap_missing. */
+                422: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/admin/reminder-rules/{ruleId}/disable": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Disable a rule and cancel its pending reminders
+         * @description Pending reminders are cancelled with rule_disabled; cancelledPending
+         *     is that count. One audit row is appended in the same transaction.
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    ruleId: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ReminderDisableResult"];
+                    };
+                };
+                401: components["responses"]["Unauthorized"];
+                403: components["responses"]["Forbidden"];
+                /** @description rule_not_found. */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/admin/reminder-templates/check": {
         parameters: {
             query?: never;
@@ -1177,6 +1466,74 @@ export interface components {
             isAdmin?: boolean;
             status?: components["schemas"]["UserStatus"];
         };
+        ReminderStep: {
+            delaySeconds: number;
+            channel: string;
+            templateKey: string;
+        };
+        /** @description threshold, maxPerDay and minGapHours may be null while the rule is
+         *     disabled. An enabled rule needs all three (422 threshold_missing,
+         *     422 frequency_cap_missing). */
+        ReminderDefinition: {
+            threshold?: number | null;
+            maxPerDay?: number | null;
+            minGapHours?: number | null;
+            sequence: components["schemas"]["ReminderStep"][];
+        };
+        ReminderRuleSummary: {
+            ruleId: string;
+            name: string;
+            category: string;
+            enabled: boolean;
+            currentVersion: number;
+            createdBy: string;
+            /** Format: date-time */
+            createdAt: string;
+            /** Format: date-time */
+            updatedAt: string;
+        };
+        ReminderRuleList: {
+            items: components["schemas"]["ReminderRuleSummary"][];
+        };
+        ReminderRuleVersion: {
+            version: number;
+            definition: components["schemas"]["ReminderDefinition"];
+            createdBy: string;
+            /** Format: date-time */
+            createdAt: string;
+        };
+        ReminderRuleDetail: components["schemas"]["ReminderRuleSummary"] & {
+            /** @description Newest first. */
+            versions: components["schemas"]["ReminderRuleVersion"][];
+        };
+        ReminderRuleCreate: {
+            ruleId: string;
+            name: string;
+            category: string;
+            /** @default false */
+            enabled: boolean;
+            definition: components["schemas"]["ReminderDefinition"];
+        };
+        ReminderVersionPublish: {
+            expectedVersion: number;
+            /** @description Omit to keep the rule's current state. */
+            enabled?: boolean;
+            definition: components["schemas"]["ReminderDefinition"];
+        };
+        ReminderPublishResult: {
+            ruleId: string;
+            version: number;
+            enabled: boolean;
+            /** Format: int64 */
+            cancelledPending: number;
+        };
+        ReminderDisableResult: {
+            ruleId: string;
+            enabled: boolean;
+            /** Format: int64 */
+            cancelledPending: number;
+        };
+    };
         /** @enum {string} */
         ReminderCategory: "incomplete_step" | "inactivity";
         PushTemplateCheck: {
@@ -1195,7 +1552,6 @@ export interface components {
             valid: boolean;
             violations: components["schemas"]["PushViolation"][];
         };
-    };
     responses: {
         /** @description No valid session, or the account was disabled by an admin (the body is
          *     {"error":"account_disabled"}, also returned by the OAuth callback). */

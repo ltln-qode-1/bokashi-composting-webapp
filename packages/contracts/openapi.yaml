@@ -335,6 +335,102 @@ components:
       properties:
         isAdmin: { type: boolean }
         status: { $ref: "#/components/schemas/UserStatus" }
+    ReminderStep:
+      type: object
+      required: [delaySeconds, channel, templateKey]
+      additionalProperties: false
+      properties:
+        delaySeconds: { type: integer, minimum: 0 }
+        channel: { type: string, minLength: 1, maxLength: 50 }
+        templateKey: { type: string, minLength: 1, maxLength: 200 }
+    ReminderDefinition:
+      type: object
+      required: [sequence]
+      additionalProperties: false
+      description: >
+        threshold, maxPerDay and minGapHours may be null while the rule is
+        disabled. An enabled rule needs all three (422 threshold_missing,
+        422 frequency_cap_missing).
+      properties:
+        threshold: { type: [number, "null"], minimum: 0 }
+        maxPerDay: { type: [integer, "null"], minimum: 1 }
+        minGapHours: { type: [integer, "null"], minimum: 0 }
+        sequence:
+          type: array
+          minItems: 1
+          maxItems: 20
+          items: { $ref: "#/components/schemas/ReminderStep" }
+    ReminderRuleSummary:
+      type: object
+      required: [ruleId, name, category, enabled, currentVersion, createdBy, createdAt, updatedAt]
+      properties:
+        ruleId: { type: string }
+        name: { type: string }
+        category: { type: string }
+        enabled: { type: boolean }
+        currentVersion: { type: integer, minimum: 1 }
+        createdBy: { type: string }
+        createdAt: { type: string, format: date-time }
+        updatedAt: { type: string, format: date-time }
+    ReminderRuleList:
+      type: object
+      required: [items]
+      properties:
+        items:
+          type: array
+          items: { $ref: "#/components/schemas/ReminderRuleSummary" }
+    ReminderRuleVersion:
+      type: object
+      required: [version, definition, createdBy, createdAt]
+      properties:
+        version: { type: integer, minimum: 1 }
+        definition: { $ref: "#/components/schemas/ReminderDefinition" }
+        createdBy: { type: string }
+        createdAt: { type: string, format: date-time }
+    ReminderRuleDetail:
+      allOf:
+        - $ref: "#/components/schemas/ReminderRuleSummary"
+        - type: object
+          required: [versions]
+          properties:
+            versions:
+              type: array
+              description: Newest first.
+              items: { $ref: "#/components/schemas/ReminderRuleVersion" }
+    ReminderRuleCreate:
+      type: object
+      required: [ruleId, name, category, definition]
+      additionalProperties: false
+      properties:
+        ruleId: { type: string, pattern: "^[a-z0-9][a-z0-9_-]{0,99}$" }
+        name: { type: string, minLength: 1, maxLength: 200 }
+        category: { type: string, minLength: 1, maxLength: 100 }
+        enabled: { type: boolean, default: false }
+        definition: { $ref: "#/components/schemas/ReminderDefinition" }
+    ReminderVersionPublish:
+      type: object
+      required: [expectedVersion, definition]
+      additionalProperties: false
+      properties:
+        expectedVersion: { type: integer, minimum: 1 }
+        enabled: { type: boolean, description: Omit to keep the rule's current state. }
+        definition: { $ref: "#/components/schemas/ReminderDefinition" }
+    ReminderPublishResult:
+      type: object
+      required: [ruleId, version, enabled, cancelledPending]
+      properties:
+        ruleId: { type: string }
+        version: { type: integer, minimum: 2 }
+        enabled: { type: boolean }
+        cancelledPending: { type: integer, format: int64 }
+    ReminderDisableResult:
+      type: object
+      required: [ruleId, enabled, cancelledPending]
+      properties:
+        ruleId: { type: string }
+        enabled: { type: boolean }
+        cancelledPending: { type: integer, format: int64 }
+
 
     ReminderCategory:
       type: string
@@ -761,6 +857,148 @@ paths:
               schema: { $ref: "#/components/schemas/Error" }
         "409":
           description: Would remove the last active admin, or an admin edits themselves.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Error" }
+
+  /api/admin/reminder-rules:
+    get:
+      tags: [admin]
+      summary: List reminder rules, newest first
+      security: [{ session: [] }]
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ReminderRuleList" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+    post:
+      tags: [admin]
+      summary: Create a reminder rule with its version 1
+      description: >
+        Appends one audit row in the same transaction. 422 threshold_missing
+        or frequency_cap_missing when enabled with a null threshold or cap.
+        A signed-in non-admin gets 403 and a denied audit row.
+      security: [{ session: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/ReminderRuleCreate" }
+      responses:
+        "201":
+          description: Created.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ReminderRuleDetail" }
+        "400":
+          description: Invalid body.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Error" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "409":
+          description: rule_exists.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Error" }
+        "422":
+          description: threshold_missing or frequency_cap_missing.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Error" }
+
+  /api/admin/reminder-rules/{ruleId}:
+    get:
+      tags: [admin]
+      summary: One reminder rule with all its versions
+      security: [{ session: [] }]
+      parameters:
+        - { name: ruleId, in: path, required: true, schema: { type: string } }
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ReminderRuleDetail" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404":
+          description: rule_not_found.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Error" }
+
+  /api/admin/reminder-rules/{ruleId}/versions:
+    post:
+      tags: [admin]
+      summary: Publish a new immutable version
+      description: >
+        The version is the previous one plus 1. The older versions are
+        superseded and their pending reminders are cancelled with
+        rule_version_superseded; cancelledPending is that count. 409
+        version_conflict when expectedVersion is not the current version.
+        One audit row is appended in the same transaction.
+      security: [{ session: [] }]
+      parameters:
+        - { name: ruleId, in: path, required: true, schema: { type: string } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/ReminderVersionPublish" }
+      responses:
+        "201":
+          description: Created.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ReminderPublishResult" }
+        "400":
+          description: Invalid body.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Error" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404":
+          description: rule_not_found.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Error" }
+        "409":
+          description: version_conflict.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Error" }
+        "422":
+          description: threshold_missing or frequency_cap_missing.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Error" }
+
+  /api/admin/reminder-rules/{ruleId}/disable:
+    post:
+      tags: [admin]
+      summary: Disable a rule and cancel its pending reminders
+      description: >
+        Pending reminders are cancelled with rule_disabled; cancelledPending
+        is that count. One audit row is appended in the same transaction.
+      security: [{ session: [] }]
+      parameters:
+        - { name: ruleId, in: path, required: true, schema: { type: string } }
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ReminderDisableResult" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404":
+          description: rule_not_found.
           content:
             application/json:
               schema: { $ref: "#/components/schemas/Error" }

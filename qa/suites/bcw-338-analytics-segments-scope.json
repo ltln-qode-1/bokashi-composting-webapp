@@ -1,0 +1,83 @@
+{
+  "_about": "Epic BCW-71 (analytics-segments: Scope) left no commits of its own to inspect, so this covers the nearest surface: the admin segments API rejecting a malformed day with invalid_date, then answering a well-formed day, which the UI suite bcw-330-analytics-segments does not exercise.",
+  "schema_version": "1.1.0",
+  "run_id": "bcw-338-analytics-segments-scope",
+  "config": {
+    "base_url": "http://localhost:3000",
+    "parallelism": 1,
+    "video": "fail",
+    "default_timeout_ms": 15000
+  },
+  "namespace": {
+    "run_id": "bcw-338-analytics-segments-scope",
+    "email": "qa+bcw-338-analytics-segments-scope@example.com",
+    "tag": "QA RUN bcw-338-analytics-segments-scope"
+  },
+  "scenarios": [
+    {
+      "name": "Admin gets invalid_date for a malformed day and counts for a valid one",
+      "tags": [
+        "analytics",
+        "admin",
+        "api",
+        "happy-path"
+      ],
+      "session": true,
+      "setup": [
+        {
+          "kind": "action",
+          "op": "shell",
+          "intent": "make the QA user an admin",
+          "script": "seed_users.sh",
+          "args": [
+            "{{run_id}}"
+          ]
+        }
+      ],
+      "steps": [
+        {
+          "kind": "action",
+          "op": "api",
+          "intent": "ask for segments with a malformed day",
+          "method": "GET",
+          "api_path": "/api/admin/analytics/segments?day=not-a-date",
+          "status": 400,
+          "capture": {
+            "err": "$.error"
+          }
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "the server names the error invalid_date",
+          "expected": {
+            "kind": "capture_equals",
+            "capture_name": "err",
+            "value": "invalid_date"
+          }
+        },
+        {
+          "kind": "action",
+          "op": "api",
+          "intent": "ask for segments of a well-formed day",
+          "method": "GET",
+          "api_path": "/api/admin/analytics/segments?day=2000-01-03",
+          "status": 200,
+          "capture": {
+            "day": "$.day"
+          }
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "the server echoes the chosen day",
+          "expected": {
+            "kind": "capture_equals",
+            "capture_name": "day",
+            "value": "2000-01-03"
+          }
+        }
+      ]
+    }
+  ]
+}

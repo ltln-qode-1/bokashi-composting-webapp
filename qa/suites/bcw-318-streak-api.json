@@ -1,0 +1,101 @@
+{
+  "_about": "Epic BCW-93 shipped streak and outage-window job plumbing with no screen of its own; this API-level suite drives the streak outcomes a user can observe: a check-in starts a streak and the streak view reports no outage-covered days for a fresh account.",
+  "schema_version": "1.1.0",
+  "run_id": "bcw-318-streak-api",
+  "config": {
+    "base_url": "http://localhost:3000",
+    "parallelism": 1,
+    "video": "fail",
+    "default_timeout_ms": 15000
+  },
+  "namespace": {
+    "run_id": "bcw-318-streak-api",
+    "email": "qa+bcw-318-streak-api@example.com",
+    "tag": "QA RUN bcw-318-streak-api"
+  },
+  "scenarios": [
+    {
+      "name": "Checking in starts a one-day streak that the streak view reports",
+      "tags": [
+        "streak",
+        "checkin",
+        "api",
+        "happy-path"
+      ],
+      "session": true,
+      "steps": [
+        {
+          "kind": "action",
+          "op": "api",
+          "intent": "signed-in user checks in today",
+          "method": "POST",
+          "api_path": "/api/me/checkin",
+          "capture": {
+            "today": "$.streak.checkedInToday",
+            "cur": "$.streak.current"
+          }
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "today is checked in",
+          "expected": {
+            "kind": "capture_equals",
+            "capture_name": "today",
+            "value": "true"
+          }
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "the streak is one day long",
+          "expected": {
+            "kind": "capture_equals",
+            "capture_name": "cur",
+            "value": "1"
+          }
+        },
+        {
+          "kind": "action",
+          "op": "api",
+          "intent": "read the streak view",
+          "method": "GET",
+          "api_path": "/api/me/streak",
+          "capture": {
+            "outage": "$.outageCoveredDays"
+          }
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "a fresh account has no outage-covered days",
+          "expected": {
+            "kind": "capture_equals",
+            "capture_name": "outage",
+            "value": "0"
+          }
+        },
+        {
+          "kind": "action",
+          "op": "api",
+          "intent": "read the overview back",
+          "method": "GET",
+          "api_path": "/api/me/progress",
+          "capture": {
+            "stored": "$.streak.checkedInToday"
+          }
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "the check-in persisted",
+          "expected": {
+            "kind": "capture_equals",
+            "capture_name": "stored",
+            "value": "true"
+          }
+        }
+      ]
+    }
+  ]
+}

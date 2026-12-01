@@ -26,6 +26,9 @@ type Config struct {
 
 	// ConsentPolicyVersion is the privacy policy version a consent PUT must name.
 	ConsentPolicyVersion string // CONSENT_POLICY_VERSION, default v1
+
+	// SchedulerTZ is the zone the in-process jobs bucket days in.
+	SchedulerTZ string // SCHEDULER_TZ, default UTC
 }
 
 // Load reads Config from the environment.
@@ -40,6 +43,7 @@ func Load() (Config, error) {
 		SessionSecret:        os.Getenv("SESSION_SECRET"),
 		UserHashSecret:       os.Getenv("USER_HASH_SECRET"),
 		ConsentPolicyVersion: getenv("CONSENT_POLICY_VERSION", "v1"),
+		SchedulerTZ:          getenv("SCHEDULER_TZ", "UTC"),
 	}
 	if err := c.LogLevel.UnmarshalText([]byte(getenv("LOG_LEVEL", "info"))); err != nil {
 		return Config{}, fmt.Errorf("LOG_LEVEL: %w", err)

@@ -21,6 +21,7 @@ import (
 	"github.com/ltln/bokashi-composting-webapp/apps/api/internal/ingest"
 	"github.com/ltln/bokashi-composting-webapp/apps/api/internal/learner"
 	"github.com/ltln/bokashi-composting-webapp/apps/api/internal/reminders"
+	"github.com/ltln/bokashi-composting-webapp/apps/api/internal/streakclose"
 	"github.com/ltln/bokashi-composting-webapp/apps/api/internal/users"
 	"github.com/ltln/bokashi-composting-webapp/apps/api/internal/progress"
 )
@@ -52,6 +53,7 @@ func NewRouter(d *app.Deps) http.Handler {
 		consent.Register(api, d)
 		reminders.Register(api, d)
 		reminders.RegisterRules(api, d)
+		streakclose.Register(api, d)
 		gamification.RegisterAdmin(api, d)
 	})
 

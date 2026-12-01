@@ -32,6 +32,7 @@ import (
 	"github.com/ltln/bokashi-composting-webapp/apps/api/internal/consentjobs"
 	apihttp "github.com/ltln/bokashi-composting-webapp/apps/api/internal/http"
 	"github.com/ltln/bokashi-composting-webapp/apps/api/internal/store"
+	"github.com/ltln/bokashi-composting-webapp/apps/api/internal/streakclose"
 )
 
 func main() {
@@ -78,6 +79,12 @@ func serve(ctx context.Context, cfg config.Config, log *slog.Logger) error {
 		deps.Queries = store.New(pool)
 		worker := &consentjobs.Worker{Pool: pool, Queries: deps.Queries, Log: log}
 		go worker.Run(ctx)
+		loc, err := time.LoadLocation(cfg.SchedulerTZ)
+		if err != nil {
+			return fmt.Errorf("SCHEDULER_TZ: %w", err)
+		}
+		closer := &streakclose.Job{Pool: pool, Log: log, Location: loc}
+		go closer.Run(ctx)
 	} else {
 		log.Warn("DATABASE_URL not set; serving without a database")
 	}

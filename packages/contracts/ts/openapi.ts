@@ -532,7 +532,7 @@ export interface components {
             error: string;
         };
         /** @enum {string} */
-        EventType: "page_view" | "switch_tab" | "view_3d_step" | "click_faq_3d";
+        EventType: "page_view" | "switch_tab" | "view_3d_step" | "click_faq_3d" | "step_complete" | "faq_complete" | "checkin" | "badge_earned";
         /** @enum {string} */
         FeatureTarget: "Tab_1_Setup" | "Tab_2_FAQ" | "3D_Setup_Layer1" | "3D_Setup_Layer2" | "3D_Setup_Layer3" | "FAQ_1_Smell" | "FAQ_2_Maggots" | "FAQ_3_Liquid" | "FAQ_4_Mold" | "FAQ_5_Disposal";
         Me: {
@@ -622,6 +622,30 @@ export interface components {
                 faqTab: number;
                 faqDetail: number;
             };
+            retention?: components["schemas"]["OverviewRetention"];
+            motivation?: components["schemas"]["OverviewMotivation"];
+        };
+        /** @description Optional. Share (0-100) of the users first seen in the period who came back on local day 1, 7 and 30 after their first day, among those old enough to be measured; null when nobody is. Derived from user_hash only. */
+        OverviewRetention: {
+            d1: number | null;
+            d7: number | null;
+            d30: number | null;
+        };
+        /** @description Optional. Check-in, streak, badge and completion counts for the period. */
+        OverviewMotivation: {
+            /** @description Distinct visitors with a checkin event. */
+            checkinUsers: number;
+            /** @description Mean of each check-in user's longest run of consecutive local days with a check-in. */
+            avgStreak: number;
+            /** @description badge_earned events. */
+            badgesEarned: number;
+            /** @description Users who completed each setup step or FAQ. */
+            completionFunnel: {
+                /** @enum {string} */
+                eventType: "step_complete" | "faq_complete";
+                target: components["schemas"]["FeatureTarget"];
+                users: number;
+            }[];
         };
         LogRow: {
             id?: number;

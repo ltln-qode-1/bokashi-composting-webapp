@@ -15,10 +15,14 @@ import (
 type EventType string
 
 const (
-	EventTypePageView   EventType = "page_view"
-	EventTypeSwitchTab  EventType = "switch_tab"
-	EventTypeView3dStep EventType = "view_3d_step"
-	EventTypeClickFaq3d EventType = "click_faq_3d"
+	EventTypePageView     EventType = "page_view"
+	EventTypeSwitchTab    EventType = "switch_tab"
+	EventTypeView3dStep   EventType = "view_3d_step"
+	EventTypeClickFaq3d   EventType = "click_faq_3d"
+	EventTypeStepComplete EventType = "step_complete"
+	EventTypeFaqComplete  EventType = "faq_complete"
+	EventTypeCheckin      EventType = "checkin"
+	EventTypeBadgeEarned  EventType = "badge_earned"
 )
 
 func (e *EventType) Scan(src interface{}) error {

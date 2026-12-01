@@ -2,8 +2,10 @@ package analytics
 
 import (
 	"context"
+	"encoding/json"
 	"os"
 	"reflect"
+	"strings"
 	"testing"
 	"time"
 
@@ -184,4 +186,28 @@ func TestOverviewPostgres(t *testing.T) {
 			t.Errorf("desktop = online %d totals %+v devices %+v", d.Online, d.Totals, d.Devices)
 		}
 	})
+}
+
+func TestOverviewJSONBackwardCompatible(t *testing.T) {
+	// A response without the optional blocks must not mention them.
+	b, err := json.Marshal(overviewOut{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if strings.Contains(string(b), "retention") || strings.Contains(string(b), "motivation") {
+		t.Errorf("optional fields leaked into %s", b)
+	}
+}
+
+func TestRate(t *testing.T) {
+	if rate(pgtype.Float8{}) != nil {
+		t.Error("NULL must map to nil")
+	}
+	if got := rate(pgtype.Float8{Float64: 12.5, Valid: true}); got == nil || *got != 12.5 {
+		t.Errorf("rate = %v, want 12.5", got)
+	}
+	b, _ := json.Marshal(overviewRetention{D7: rate(pgtype.Float8{Float64: 40, Valid: true})})
+	if string(b) != `{"d1":null,"d7":40,"d30":null}` {
+		t.Errorf("retention JSON = %s", b)
+	}
 }

@@ -10,10 +10,14 @@ type FeatureTarget string
 
 // Event types.
 const (
-	EventPageView   EventType = "page_view"
-	EventSwitchTab  EventType = "switch_tab"
-	EventView3DStep EventType = "view_3d_step"
-	EventClickFAQ3D EventType = "click_faq_3d"
+	EventPageView     EventType = "page_view"
+	EventSwitchTab    EventType = "switch_tab"
+	EventView3DStep   EventType = "view_3d_step"
+	EventClickFAQ3D   EventType = "click_faq_3d"
+	EventStepComplete EventType = "step_complete"
+	EventFAQComplete  EventType = "faq_complete"
+	EventCheckin      EventType = "checkin"
+	EventBadgeEarned  EventType = "badge_earned"
 )
 
 // Feature targets.
@@ -31,7 +35,7 @@ const (
 )
 
 // EventTypes lists every event type in contract order.
-var EventTypes = []EventType{EventPageView, EventSwitchTab, EventView3DStep, EventClickFAQ3D}
+var EventTypes = []EventType{EventPageView, EventSwitchTab, EventView3DStep, EventClickFAQ3D, EventStepComplete, EventFAQComplete, EventCheckin, EventBadgeEarned}
 
 // FeatureTargets lists every feature target in contract order.
 var FeatureTargets = []FeatureTarget{TargetTab1Setup, TargetTab2FAQ, TargetSetupLayer1, TargetSetupLayer2, TargetSetupLayer3, TargetFAQ1Smell, TargetFAQ2Maggots, TargetFAQ3Liquid, TargetFAQ4Mold, TargetFAQ5Disposal}
@@ -45,6 +49,10 @@ func AllowedTargets(eventType EventType) []FeatureTarget {
 	case EventView3DStep:
 		return []FeatureTarget{TargetSetupLayer1, TargetSetupLayer2, TargetSetupLayer3}
 	case EventClickFAQ3D:
+		return []FeatureTarget{TargetFAQ1Smell, TargetFAQ2Maggots, TargetFAQ3Liquid, TargetFAQ4Mold, TargetFAQ5Disposal}
+	case EventStepComplete:
+		return []FeatureTarget{TargetSetupLayer1, TargetSetupLayer2, TargetSetupLayer3}
+	case EventFAQComplete:
 		return []FeatureTarget{TargetFAQ1Smell, TargetFAQ2Maggots, TargetFAQ3Liquid, TargetFAQ4Mold, TargetFAQ5Disposal}
 	}
 	return nil
@@ -82,6 +90,20 @@ func Valid(eventType, target string) bool {
 		case TargetFAQ1Smell, TargetFAQ2Maggots, TargetFAQ3Liquid, TargetFAQ4Mold, TargetFAQ5Disposal:
 			return true
 		}
+	case EventStepComplete:
+		switch FeatureTarget(target) {
+		case TargetSetupLayer1, TargetSetupLayer2, TargetSetupLayer3:
+			return true
+		}
+	case EventFAQComplete:
+		switch FeatureTarget(target) {
+		case TargetFAQ1Smell, TargetFAQ2Maggots, TargetFAQ3Liquid, TargetFAQ4Mold, TargetFAQ5Disposal:
+			return true
+		}
+	case EventCheckin:
+		return target == ""
+	case EventBadgeEarned:
+		return target == ""
 	}
 	return false
 }

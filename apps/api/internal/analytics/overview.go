@@ -56,6 +56,27 @@ type overviewFunnel struct {
 	FaqDetail int64 `json:"faqDetail"`
 }
 
+// overviewRetention is the optional day-N retention block; a nil rate means no
+// user in the cohort is old enough to measure yet.
+type overviewRetention struct {
+	D1  *float64 `json:"d1"`
+	D7  *float64 `json:"d7"`
+	D30 *float64 `json:"d30"`
+}
+
+type overviewCompletion struct {
+	EventType string `json:"eventType"`
+	Target    string `json:"target"`
+	Users     int64  `json:"users"`
+}
+
+type overviewMotivation struct {
+	CheckinUsers     int64                `json:"checkinUsers"`
+	AvgStreak        float64              `json:"avgStreak"`
+	BadgesEarned     int64                `json:"badgesEarned"`
+	CompletionFunnel []overviewCompletion `json:"completionFunnel"`
+}
+
 type overviewOut struct {
 	Range    string          `json:"range"`
 	Unit     string          `json:"unit"` // "hour" (today) or "day"
@@ -69,6 +90,9 @@ type overviewOut struct {
 	Devices  overviewDevices `json:"devices"` // visits per device type
 	Hours    [24]int64       `json:"hours"`   // visits started per local hour of day
 	Funnel   overviewFunnel  `json:"funnel"`
+	// Optional additions; older clients ignore them.
+	Retention  *overviewRetention  `json:"retention,omitempty"`
+	Motivation *overviewMotivation `json:"motivation,omitempty"`
 }
 
 func ts(t time.Time) pgtype.Timestamptz { return pgtype.Timestamptz{Time: t, Valid: true} }
@@ -107,6 +131,9 @@ func (h *Handler) overview(w http.ResponseWriter, r *http.Request) {
 		hours              []store.OverviewHoursRow
 		funnel             store.OverviewFunnelRow
 		online             int64
+		retention          store.OverviewRetentionRow
+		motivation         store.OverviewMotivationRow
+		completions        []store.OverviewCompletionsRow
 	)
 	// Sequential on purpose: the queries are small, and a single pgx.Tx (as in
 	// the integration test) cannot run two queries at once.
@@ -145,6 +172,18 @@ func (h *Handler) overview(w http.ResponseWriter, r *http.Request) {
 			online, err = h.Store.OverviewOnline(ctx, store.OverviewOnlineParams{SinceTs: ts(now.Add(-OnlineWindow)), Device: dev})
 			return wrap("online", err)
 		},
+		func() (err error) {
+			retention, err = h.Store.OverviewRetention(ctx, store.OverviewRetentionParams{FromTs: ts(from), ToTs: ts(now), Device: dev, NowTs: ts(now)})
+			return wrap("retention", err)
+		},
+		func() (err error) {
+			motivation, err = h.Store.OverviewMotivation(ctx, store.OverviewMotivationParams{FromTs: ts(from), ToTs: ts(now), Device: dev})
+			return wrap("motivation", err)
+		},
+		func() (err error) {
+			completions, err = h.Store.OverviewCompletions(ctx, store.OverviewCompletionsParams{FromTs: ts(from), ToTs: ts(now), Device: dev})
+			return wrap("completions", err)
+		},
 	)
 	if err != nil {
 		h.fail(w, r, "overview", err)
@@ -164,6 +203,16 @@ func (h *Handler) overview(w http.ResponseWriter, r *http.Request) {
 		Devices:  overviewDevices{totals.MobileVisits, totals.DesktopVisits, totals.TabletVisits},
 		Funnel:   overviewFunnel{funnel.Users, funnel.Step1, funnel.AllSteps, funnel.FaqTab, funnel.FaqDetail},
 	}
+	out.Retention = &overviewRetention{D1: rate(retention.D1), D7: rate(retention.D7), D30: rate(retention.D30)}
+	out.Motivation = &overviewMotivation{
+		CheckinUsers:     motivation.CheckinUsers,
+		AvgStreak:        motivation.AvgStreak,
+		BadgesEarned:     motivation.BadgesEarned,
+		CompletionFunnel: make([]overviewCompletion, 0, len(completions)),
+	}
+	for _, c := range completions {
+		out.Motivation.CompletionFunnel = append(out.Motivation.CompletionFunnel, overviewCompletion{c.EventType, c.Target, c.Users})
+	}
 	for _, p := range pages {
 		out.Pages = append(out.Pages, overviewPage{Target: p.Target, Views: p.Views, Viewers: p.Viewers})
 	}
@@ -173,6 +222,14 @@ func (h *Handler) overview(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 	writeJSON(w, out)
+}
+
+// rate turns a nullable SQL percentage into a JSON number or null.
+func rate(f pgtype.Float8) *float64 {
+	if !f.Valid {
+		return nil
+	}
+	return &f.Float64
 }
 
 // firstErr runs steps in order and stops at the first error.

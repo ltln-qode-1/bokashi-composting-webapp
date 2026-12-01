@@ -324,3 +324,154 @@ func (q *Queries) OverviewTotals(ctx context.Context, arg OverviewTotalsParams) 
 	)
 	return i, err
 }
+
+const overviewRetention = `-- name: OverviewRetention :one
+WITH first_seen AS (
+  SELECT COALESCE(user_hash, 'sid:' || session_id) AS visitor,
+         min(ts) AS first_ts
+  FROM web_access_logs
+  GROUP BY 1
+),
+cohort AS (
+  SELECT visitor, (first_ts AT TIME ZONE 'Asia/Ho_Chi_Minh')::date AS first_day
+  FROM first_seen
+  WHERE first_ts >= $1::timestamptz
+    AND first_ts < $2::timestamptz
+    AND ($3::text IS NULL OR EXISTS (
+      SELECT 1 FROM web_access_logs w
+      WHERE COALESCE(w.user_hash, 'sid:' || w.session_id) = first_seen.visitor
+        AND w.device_type = $3))
+),
+active AS (
+  SELECT DISTINCT COALESCE(user_hash, 'sid:' || session_id) AS visitor,
+         (ts AT TIME ZONE 'Asia/Ho_Chi_Minh')::date AS day
+  FROM web_access_logs
+  WHERE ts >= $1::timestamptz
+)
+SELECT
+  (100.0 * count(*) FILTER (WHERE c.first_day + 1 <= ($4::timestamptz AT TIME ZONE 'Asia/Ho_Chi_Minh')::date
+                             AND EXISTS (SELECT 1 FROM active a WHERE a.visitor = c.visitor AND a.day = c.first_day + 1))
+   / NULLIF(count(*) FILTER (WHERE c.first_day + 1 <= ($4::timestamptz AT TIME ZONE 'Asia/Ho_Chi_Minh')::date), 0))::float8 AS d1,
+  (100.0 * count(*) FILTER (WHERE c.first_day + 7 <= ($4::timestamptz AT TIME ZONE 'Asia/Ho_Chi_Minh')::date
+                             AND EXISTS (SELECT 1 FROM active a WHERE a.visitor = c.visitor AND a.day = c.first_day + 7))
+   / NULLIF(count(*) FILTER (WHERE c.first_day + 7 <= ($4::timestamptz AT TIME ZONE 'Asia/Ho_Chi_Minh')::date), 0))::float8 AS d7,
+  (100.0 * count(*) FILTER (WHERE c.first_day + 30 <= ($4::timestamptz AT TIME ZONE 'Asia/Ho_Chi_Minh')::date
+                             AND EXISTS (SELECT 1 FROM active a WHERE a.visitor = c.visitor AND a.day = c.first_day + 30))
+   / NULLIF(count(*) FILTER (WHERE c.first_day + 30 <= ($4::timestamptz AT TIME ZONE 'Asia/Ho_Chi_Minh')::date), 0))::float8 AS d30
+FROM cohort c
+`
+
+type OverviewRetentionParams struct {
+	FromTs pgtype.Timestamptz `json:"from_ts"`
+	ToTs   pgtype.Timestamptz `json:"to_ts"`
+	Device pgtype.Text        `json:"device"`
+	NowTs  pgtype.Timestamptz `json:"now_ts"`
+}
+
+type OverviewRetentionRow struct {
+	D1  pgtype.Float8 `json:"d1"`
+	D7  pgtype.Float8 `json:"d7"`
+	D30 pgtype.Float8 `json:"d30"`
+}
+
+// Day-N retention of the cohort first seen in [from_ts, to_ts): the share (0-100)
+// of visitors who have any event on local day first+N, among those whose day
+// first+N is not after now_ts. NULL when no visitor is old enough yet.
+func (q *Queries) OverviewRetention(ctx context.Context, arg OverviewRetentionParams) (OverviewRetentionRow, error) {
+	row := q.db.QueryRow(ctx, overviewRetention, arg.FromTs, arg.ToTs, arg.Device, arg.NowTs)
+	var i OverviewRetentionRow
+	err := row.Scan(&i.D1, &i.D7, &i.D30)
+	return i, err
+}
+
+const overviewMotivation = `-- name: OverviewMotivation :one
+WITH ci AS (
+  SELECT DISTINCT COALESCE(user_hash, 'sid:' || session_id) AS visitor,
+         (ts AT TIME ZONE 'Asia/Ho_Chi_Minh')::date AS day
+  FROM web_access_logs
+  WHERE event_type = 'checkin'
+    AND ts >= $1::timestamptz
+    AND ts < $2::timestamptz
+    AND ($3::text IS NULL OR device_type = $3)
+),
+runs AS (
+  SELECT visitor, count(*) AS len
+  FROM (SELECT visitor, day, day - (row_number() OVER (PARTITION BY visitor ORDER BY day))::int AS grp FROM ci) g
+  GROUP BY visitor, grp
+),
+best AS (SELECT visitor, max(len) AS len FROM runs GROUP BY visitor)
+SELECT
+  (SELECT count(*) FROM best)::bigint                       AS checkin_users,
+  COALESCE((SELECT avg(len) FROM best), 0)::float8          AS avg_streak,
+  (SELECT count(*) FROM web_access_logs
+    WHERE event_type = 'badge_earned'
+      AND ts >= $1::timestamptz
+      AND ts < $2::timestamptz
+      AND ($3::text IS NULL OR device_type = $3))::bigint AS badges_earned
+`
+
+type OverviewMotivationParams struct {
+	FromTs pgtype.Timestamptz `json:"from_ts"`
+	ToTs   pgtype.Timestamptz `json:"to_ts"`
+	Device pgtype.Text        `json:"device"`
+}
+
+type OverviewMotivationRow struct {
+	CheckinUsers int64   `json:"checkin_users"`
+	AvgStreak    float64 `json:"avg_streak"`
+	BadgesEarned int64   `json:"badges_earned"`
+}
+
+// Check-in users, their mean longest streak (consecutive local days) and badges.
+func (q *Queries) OverviewMotivation(ctx context.Context, arg OverviewMotivationParams) (OverviewMotivationRow, error) {
+	row := q.db.QueryRow(ctx, overviewMotivation, arg.FromTs, arg.ToTs, arg.Device)
+	var i OverviewMotivationRow
+	err := row.Scan(&i.CheckinUsers, &i.AvgStreak, &i.BadgesEarned)
+	return i, err
+}
+
+const overviewCompletions = `-- name: OverviewCompletions :many
+SELECT event_type::text AS event_type,
+       feature_target::text AS target,
+       count(DISTINCT COALESCE(user_hash, 'sid:' || session_id))::bigint AS users
+FROM web_access_logs
+WHERE event_type IN ('step_complete', 'faq_complete')
+  AND ts >= $1::timestamptz
+  AND ts < $2::timestamptz
+  AND ($3::text IS NULL OR device_type = $3)
+GROUP BY event_type, feature_target
+ORDER BY event_type DESC, feature_target
+`
+
+type OverviewCompletionsParams struct {
+	FromTs pgtype.Timestamptz `json:"from_ts"`
+	ToTs   pgtype.Timestamptz `json:"to_ts"`
+	Device pgtype.Text        `json:"device"`
+}
+
+type OverviewCompletionsRow struct {
+	EventType string `json:"event_type"`
+	Target    string `json:"target"`
+	Users     int64  `json:"users"`
+}
+
+// Distinct visitors per completed setup step / FAQ.
+func (q *Queries) OverviewCompletions(ctx context.Context, arg OverviewCompletionsParams) ([]OverviewCompletionsRow, error) {
+	rows, err := q.db.Query(ctx, overviewCompletions, arg.FromTs, arg.ToTs, arg.Device)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []OverviewCompletionsRow{}
+	for rows.Next() {
+		var i OverviewCompletionsRow
+		if err := rows.Scan(&i.EventType, &i.Target, &i.Users); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}

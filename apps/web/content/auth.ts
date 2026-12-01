@@ -22,6 +22,7 @@ export interface LoginCopy {
     denied: string;
     oauth: string;
     expired: string;
+    account_disabled: string;
   };
 }
 
@@ -50,6 +51,7 @@ export const loginCopyByLocale: Record<Locale, LoginCopy> = {
       denied: "Bạn đã hủy đăng nhập Google. Hãy thử lại khi sẵn sàng.",
       oauth: "Không thể đăng nhập bằng Google lúc này. Vui lòng thử lại.",
       expired: "Phiên đăng nhập đã hết hạn. Vui lòng đăng nhập lại.",
+      account_disabled: "Tài khoản đã bị vô hiệu hóa",
     },
   },
   en: {
@@ -75,6 +77,7 @@ export const loginCopyByLocale: Record<Locale, LoginCopy> = {
       denied: "You canceled Google sign-in. Try again whenever you are ready.",
       oauth: "Could not sign in with Google right now. Please try again.",
       expired: "Your session has expired. Please sign in again.",
+      account_disabled: "This account has been disabled",
     },
   },
 };

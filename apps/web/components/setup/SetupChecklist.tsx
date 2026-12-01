@@ -1,3 +1,5 @@
+import { useLocale } from "@/lib/i18n";
+import { getProgressCopy } from "@/content/progress";
 import { Card, NumberBadge, Pill } from "@/components/ui";
 import { cn } from "@/lib/cn";
 import type { SetupStep } from "@/content/types";
@@ -6,7 +8,17 @@ import type { SetupStep } from "@/content/types";
  * Mobile checklist card: title + badge pill, description, rows whose
  * NumberBadge state follows the active sub-step, and the optional info tiles.
  */
-export function SetupChecklist({ step, active }: { step: SetupStep; active: number }) {
+export function SetupChecklist({
+  step,
+  active,
+  onTick,
+}: {
+  step: SetupStep;
+  active: number;
+  onTick?: (n: number) => void;
+}) {
+  const { locale } = useLocale();
+  const tickLabel = getProgressCopy(locale).tickRow;
   return (
     <Card as="article" className="mx-4 mt-3 flex flex-col gap-3 lg:hidden">
       <div className="flex flex-col gap-1">
@@ -24,13 +36,22 @@ export function SetupChecklist({ step, active }: { step: SetupStep; active: numb
               key={s.id}
               aria-current={state === "current" ? "step" : undefined}
               className={cn(
-                "flex items-start gap-2.5 text-sm leading-5",
+                "flex items-start gap-0.5 text-sm leading-5",
                 state === "done" && "text-bk-muted",
                 state === "current" && "-mx-2 rounded-bk-sm bg-bk-accent-tint p-2 font-semibold",
               )}
             >
-              <NumberBadge number={i + 1} state={state} />
-              {s.checklist}
+              <button
+                type="button"
+                aria-label={tickLabel(s.checklist)}
+                aria-pressed={state === "done"}
+                disabled={!onTick || state === "done"}
+                onClick={() => onTick?.(i + 1)}
+                className="-my-2 -ml-2 flex min-h-touch min-w-touch flex-none items-center justify-center border-0 bg-transparent p-0 focus-visible:outline focus-visible:outline-[3px] focus-visible:outline-bk-accent"
+              >
+                <NumberBadge number={i + 1} state={state} />
+              </button>
+              <span className="self-center">{s.checklist}</span>
             </li>
           );
         })}

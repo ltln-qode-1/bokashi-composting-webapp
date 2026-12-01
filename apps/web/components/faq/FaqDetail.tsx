@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { useEffect } from "react";
+import { CheckinCard, useSavedChecklist, type ProgressItemId } from "@/components/progress";
 import { AnimationStage, PlayerControls, useAnimationPlayer } from "@/components/player";
 import type { AnimationPlayer } from "@/components/player";
 import { VoiceMuteButton } from "@/components/player/PlayerControls";
@@ -12,6 +13,7 @@ import { getPlayerCopy, type PlayerCopy } from "@/content/setupSteps";
 import type { Faq, FaqSlug } from "@/content/types";
 import { cn } from "@/lib/cn";
 import { useLocale, type Locale } from "@/lib/i18n";
+import { EventType } from "@bokashi/contracts/events";
 import { track } from "@/lib/tracking";
 import { useVoiceMuted } from "@/lib/voice";
 import { FaqChecklist } from "./FaqChecklist";
@@ -48,6 +50,14 @@ function FaqDetailPlayer({ slug, locale }: { slug: FaqSlug; locale: Locale }) {
   const total = getFaqs(locale).length;
   const compare = localizedFaq.options !== undefined;
   const effectiveMuted = !media.hasAudio || voiceMuted;
+  const checklist = useSavedChecklist({
+    item: `faq_${localizedFaq.number}` as ProgressItemId,
+    total: localizedFaq.substeps.length,
+    active: player.active,
+    ended: player.ended,
+    completeEvent: EventType.FAQComplete,
+    target: localizedFaq.featureTarget,
+  });
 
   const categoryPill = (
     <span className={cn("rounded-full px-2.5 py-1 text-xs font-semibold", tint.bg, tint.fg)}>{localizedFaq.category}</span>
@@ -120,7 +130,8 @@ function FaqDetailPlayer({ slug, locale }: { slug: FaqSlug; locale: Locale }) {
         }
       />
 
-      <FaqChecklist faq={localizedFaq} active={player.active} prev={prev} next={next} />
+      <FaqChecklist faq={localizedFaq} active={checklist.done} onTick={checklist.tick} prev={prev} next={next} />
+      <CheckinCard />
     </main>
   );
 }

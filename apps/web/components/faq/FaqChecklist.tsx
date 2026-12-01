@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { Card, NumberBadge } from "@/components/ui";
+import { getProgressCopy } from "@/content/progress";
 import { getFaqPageCopy } from "@/content/faqs";
 import type { Faq, FaqOption } from "@/content/types";
 import { cn } from "@/lib/cn";
@@ -36,16 +37,19 @@ function Marker({ marker }: { marker: FaqOption["marker"] }) {
 export function FaqChecklist({
   faq,
   active,
+  onTick,
   prev,
   next,
 }: {
   faq: Faq;
   active: number;
+  onTick?: (n: number) => void;
   prev: Faq | null;
   next: Faq | null;
 }) {
   const { locale } = useLocale();
   const d = getFaqPageCopy(locale).detail;
+  const tickLabel = getProgressCopy(locale).tickRow;
   return (
     <Card as="article" className="mx-4 flex flex-col gap-2 py-3.5 lg:mx-0 lg:gap-2.5 lg:rounded-[20px] lg:px-5 lg:py-[18px]">
       {faq.options ? (
@@ -72,13 +76,22 @@ export function FaqChecklist({
                   key={s.id}
                   aria-current={state === "current" ? "step" : undefined}
                   className={cn(
-                    "flex items-start gap-2.5 text-sm leading-5 lg:text-[15px] lg:leading-[21px]",
+                    "flex items-start gap-0.5 text-sm leading-5 lg:text-[15px] lg:leading-[21px]",
                     state === "done" && "text-bk-muted",
                     state === "current" && "-mx-2 rounded-bk-sm bg-bk-accent-tint px-2 py-1.5 font-semibold",
                   )}
                 >
-                  <NumberBadge number={i + 1} state={state} />
-                  {s.checklist}
+                  <button
+                    type="button"
+                    aria-label={tickLabel(s.checklist)}
+                    aria-pressed={state === "done"}
+                    disabled={!onTick || state === "done"}
+                    onClick={() => onTick?.(i + 1)}
+                    className="-my-2 -ml-2 flex min-h-touch min-w-touch flex-none items-center justify-center border-0 bg-transparent p-0 focus-visible:outline focus-visible:outline-[3px] focus-visible:outline-bk-accent"
+                  >
+                    <NumberBadge number={i + 1} state={state} />
+                  </button>
+                  <span className="self-center">{s.checklist}</span>
                 </li>
               );
             })}

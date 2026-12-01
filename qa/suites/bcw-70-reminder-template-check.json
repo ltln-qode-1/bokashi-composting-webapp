@@ -1,0 +1,141 @@
+{
+  "_about": "Epic BCW-70 (reminder tables, consent tables, quiet-hours evaluator, envelope validator) lands almost entirely as DB and pure-function code; the only HTTP surface is the admin push template check endpoint, so this is the closest API-level suite.",
+  "schema_version": "1.1.0",
+  "run_id": "bcw-70-reminder-template-check",
+  "config": {
+    "base_url": "http://localhost:3000",
+    "parallelism": 1,
+    "video": "fail",
+    "default_timeout_ms": 15000
+  },
+  "namespace": {
+    "run_id": "bcw-70-reminder-template-check",
+    "email": "qa+bcw-70-reminder-template-check@example.com",
+    "tag": "QA RUN bcw-70-reminder-template-check"
+  },
+  "scenarios": [
+    {
+      "name": "Admin checks a well-formed push template and it is accepted",
+      "tags": [
+        "reminders",
+        "api",
+        "happy-path"
+      ],
+      "session": true,
+      "setup": [
+        {
+          "kind": "action",
+          "op": "shell",
+          "intent": "make the QA user an admin",
+          "script": "seed_users.sh",
+          "args": [
+            "{{run_id}}"
+          ],
+          "capture": {
+            "target_id": "$.target_id"
+          }
+        }
+      ],
+      "steps": [
+        {
+          "kind": "action",
+          "op": "api",
+          "intent": "check a valid inactivity template",
+          "method": "POST",
+          "api_path": "/api/admin/reminder-templates/check",
+          "body": {
+            "category": "inactivity",
+            "title": "QA RUN {{run_id}} reminder",
+            "body": "Time to check your bin"
+          },
+          "capture": {
+            "valid": "$.valid",
+            "violation_count": "$.violations.length"
+          }
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "the template is valid",
+          "expected": {
+            "kind": "capture_equals",
+            "capture_name": "valid",
+            "value": "true"
+          }
+        }
+      ]
+    },
+    {
+      "name": "Admin checks a template with an unknown category and sees the violation",
+      "tags": [
+        "reminders",
+        "api",
+        "happy-path"
+      ],
+      "session": true,
+      "setup": [
+        {
+          "kind": "action",
+          "op": "shell",
+          "intent": "make the QA user an admin",
+          "script": "seed_users.sh",
+          "args": [
+            "{{run_id}}"
+          ],
+          "capture": {
+            "target_id": "$.target_id"
+          }
+        }
+      ],
+      "steps": [
+        {
+          "kind": "action",
+          "op": "api",
+          "intent": "check a template with an unknown category",
+          "method": "POST",
+          "api_path": "/api/admin/reminder-templates/check",
+          "body": {
+            "category": "qa_unknown_category",
+            "title": "QA RUN {{run_id}} reminder",
+            "body": "Time to check your bin"
+          },
+          "capture": {
+            "valid": "$.valid",
+            "first_code": "$.violations[0].code",
+            "first_field": "$.violations[0].field"
+          }
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "the template is rejected",
+          "expected": {
+            "kind": "capture_equals",
+            "capture_name": "valid",
+            "value": "false"
+          }
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "the violation names the invalid category",
+          "expected": {
+            "kind": "capture_equals",
+            "capture_name": "first_code",
+            "value": "invalid_category"
+          }
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "the violation points at the category field",
+          "expected": {
+            "kind": "capture_equals",
+            "capture_name": "first_field",
+            "value": "category"
+          }
+        }
+      ]
+    }
+  ]
+}

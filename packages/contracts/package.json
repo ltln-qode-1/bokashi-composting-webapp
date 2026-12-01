@@ -11,7 +11,8 @@
   "scripts": {
     "gen": "pnpm run gen:enums && pnpm run gen:openapi",
     "gen:enums": "node scripts/gen-enums.mjs",
-    "gen:openapi": "openapi-typescript openapi.yaml -o ts/openapi.ts"
+    "gen:openapi": "openapi-typescript openapi.yaml -o ts/openapi.ts",
+    "test": "node scripts/check-openapi.mjs"
   },
   "devDependencies": {
     "openapi-typescript": "7.13.0",

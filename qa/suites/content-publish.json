@@ -1,5 +1,5 @@
 {
-  "_about": "Content publish routes (BCW-177, BCW-183, role guard BCW-165): approve, publish, list, unpublish. Scheduling lives in content-scheduling.json. The public tutorials list reads tutorial_versions directly, so no bundle rebuild is awaited.",
+  "_about": "Content publish routes (BCW-177, BCW-183, role guard BCW-165): approve, publish, list, unpublish. Scheduling lives in content-scheduling.json. The public tutorials list reads tutorial_versions directly, so no bundle rebuild is awaited. The draft is submitted first (approve needs in_review); the QA stack runs with CONTENT_FOUR_EYES=no so the one QA admin can submit and approve.",
   "schema_version": "1.1.0",
   "run_id": "content-publish",
   "config": {
@@ -23,6 +23,29 @@
       ],
       "session": true,
       "steps": [
+        {
+          "kind": "action",
+          "op": "api",
+          "intent": "submit the draft version for review",
+          "method": "POST",
+          "api_path": "/api/content-admin/tutorials/{{secret:QA_SEED_DRAFT_TUTORIAL_ID}}/submit",
+          "headers": {
+            "Origin": "{{secret:QA_BASE_URL}}"
+          },
+          "capture": {
+            "submitted_status": "$.status"
+          }
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "the version is in review",
+          "expected": {
+            "kind": "capture_equals",
+            "capture_name": "submitted_status",
+            "value": "in_review"
+          }
+        },
         {
           "kind": "action",
           "op": "api",

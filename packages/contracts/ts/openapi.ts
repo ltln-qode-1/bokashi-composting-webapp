@@ -1533,7 +1533,6 @@ export interface components {
             /** Format: int64 */
             cancelledPending: number;
         };
-    };
         /** @enum {string} */
         ReminderCategory: "incomplete_step" | "inactivity";
         PushTemplateCheck: {
@@ -1552,6 +1551,7 @@ export interface components {
             valid: boolean;
             violations: components["schemas"]["PushViolation"][];
         };
+    };
     responses: {
         /** @description No valid session, or the account was disabled by an admin (the body is
          *     {"error":"account_disabled"}, also returned by the OAuth callback). */

@@ -6,6 +6,7 @@
 //	api migrate down    roll back the latest migration
 //	api migrate status  print migration status
 //	api qa-mint EMAIL   print a new session id for a qa+* user (QA sign-in)
+//	api qa-seed EMAIL   make a qa+* user an admin (QA seed)
 package main
 
 import (
@@ -27,9 +28,13 @@ import (
 	"github.com/pressly/goose/v3"
 
 	"github.com/ltln/bokashi-composting-webapp/apps/api/db"
+	"github.com/ltln/bokashi-composting-webapp/apps/api/internal/audit"
 	"github.com/ltln/bokashi-composting-webapp/apps/api/internal/app"
 	"github.com/ltln/bokashi-composting-webapp/apps/api/internal/config"
 	"github.com/ltln/bokashi-composting-webapp/apps/api/internal/consentjobs"
+	"github.com/ltln/bokashi-composting-webapp/apps/api/internal/contentbundle"
+	"github.com/ltln/bokashi-composting-webapp/apps/api/internal/contentjobs"
+	"github.com/ltln/bokashi-composting-webapp/apps/api/internal/contentpublish"
 	apihttp "github.com/ltln/bokashi-composting-webapp/apps/api/internal/http"
 	"github.com/ltln/bokashi-composting-webapp/apps/api/internal/ruleworker"
 	"github.com/ltln/bokashi-composting-webapp/apps/api/internal/rolluphealth"
@@ -38,6 +43,8 @@ import (
 	"github.com/ltln/bokashi-composting-webapp/apps/api/internal/partitions"
 	"github.com/ltln/bokashi-composting-webapp/apps/api/internal/segmentdaily"
 	"github.com/ltln/bokashi-composting-webapp/apps/api/internal/streakclose"
+	"github.com/ltln/bokashi-composting-webapp/apps/api/internal/faqs"
+	"github.com/ltln/bokashi-composting-webapp/apps/api/internal/tutorials"
 )
 
 func main() {
@@ -63,8 +70,10 @@ func main() {
 		err = migrate(ctx, cfg, log, args)
 	case "qa-mint":
 		err = qaMint(ctx, cfg, os.Stdout, args)
+	case "qa-seed":
+		err = qaSeed(ctx, cfg, os.Stdout, args)
 	default:
-		err = fmt.Errorf("unknown command %q (want serve | migrate | qa-mint)", cmd)
+		err = fmt.Errorf("unknown command %q (want serve | migrate | qa-mint | qa-seed)", cmd)
 	}
 	if err != nil {
 		log.Error("fatal", "cmd", cmd, "err", err)
@@ -97,6 +106,7 @@ func serve(ctx context.Context, cfg config.Config, log *slog.Logger) error {
 			Pool: pool, Log: log, Interval: cfg.PartitionInterval,
 			Ahead: cfg.PartitionAheadMonths, RetentionMonths: cfg.EventRetentionMonths,
 		}).Run(ctx)
+		go (&audit.PartitionJob{Pool: pool, Log: log}).Run(ctx)
 		go (&funnelrollup.Job{
 			Pool: pool, Log: log, Definitions: funnelrollup.DefaultDefinitions(),
 			Hour: cfg.FunnelRollupHour, Minute: cfg.FunnelRollupMinute,
@@ -114,6 +124,23 @@ func serve(ctx context.Context, cfg config.Config, log *slog.Logger) error {
 		}
 		go deps.RollupHealth.Run(ctx)
 		go (&ruleworker.Worker{Pool: pool, Log: log}).Run(ctx)
+		bundleWorker := &contentbundle.Worker{
+			Queue: contentbundle.PgQueue{DB: pool}, Source: contentbundle.PgSource{DB: pool},
+			Store: contentbundle.PgStore{DB: pool}, Log: log,
+		}
+		go (&contentjobs.Runner{
+			Pool: pool, Log: log,
+			Publishers: map[string]contentjobs.Publisher{
+				"tutorial": tutorials.PgStore{DB: pool},
+				"faq":      faqs.PgStore{DB: pool},
+			},
+			Scheduled: &contentjobs.PublishContent{
+				Jobs: contentjobs.PgJobStore{DB: pool}, Roles: contentjobs.PgJobStore{DB: pool},
+				Service: contentpublish.PgService{DB: pool}, Log: log,
+			},
+			Bundler: contentjobs.BundleRebuild{Worker: bundleWorker},
+		}).Run(ctx)
+		go (&contentjobs.Watchdog{Pool: pool, Log: log}).Run(ctx)
 	} else {
 		log.Warn("DATABASE_URL not set; serving without a database")
 	}

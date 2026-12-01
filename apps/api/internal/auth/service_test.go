@@ -460,6 +460,8 @@ func TestCSRFOriginCheck(t *testing.T) {
 		{"same origin", map[string]string{"Origin": testOrigin}, http.StatusAccepted},
 		{"same origin, case", map[string]string{"Origin": "HTTPS://App.Example"}, http.StatusAccepted},
 		{"referer fallback", map[string]string{"Referer": testOrigin + "/setup/1"}, http.StatusAccepted},
+		{"forwarded origin", map[string]string{"Origin": "http://qa.local:3000", "X-Forwarded-Host": "qa.local:3000", "X-Forwarded-Proto": "http"}, http.StatusAccepted},
+		{"forwarded host differs", map[string]string{"Origin": "https://evil.example", "X-Forwarded-Host": "qa.local:3000", "X-Forwarded-Proto": "http"}, http.StatusForbidden},
 		{"cross origin", map[string]string{"Origin": "https://evil.example"}, http.StatusForbidden},
 		{"scheme differs", map[string]string{"Origin": "http://app.example"}, http.StatusForbidden},
 		{"null origin", map[string]string{"Origin": "null"}, http.StatusForbidden},

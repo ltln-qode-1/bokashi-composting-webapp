@@ -26,6 +26,26 @@
         {
           "kind": "action",
           "op": "api",
+          "intent": "read the stored progress before writing",
+          "method": "GET",
+          "api_path": "/api/me/progress",
+          "capture": {
+            "before_list": "$.items"
+          }
+        },
+        {
+          "kind": "action",
+          "op": "transform",
+          "intent": "expected value is the higher of what is stored and what is written",
+          "from_capture": "before_list",
+          "expr": "([.[] | select(.item == \"faq_2\") | .substepsDone] | first // 0) | if . > 2 then . else 2 end",
+          "capture": {
+            "expected_done": "$"
+          }
+        },
+        {
+          "kind": "action",
+          "op": "api",
           "intent": "record sub-steps of faq_2",
           "method": "PUT",
           "api_path": "/api/me/progress/faq_2",
@@ -36,6 +56,9 @@
           "capture": {
             "it": "$.item",
             "done": "$.substepsDone"
+          },
+          "headers": {
+            "Origin": "{{secret:QA_BASE_URL}}"
           }
         },
         {
@@ -55,7 +78,7 @@
           "expected": {
             "kind": "capture_equals",
             "capture_name": "done",
-            "value": "2"
+            "value": "{{expected_done}}"
           }
         },
         {
@@ -66,7 +89,17 @@
           "api_path": "/api/me/progress",
           "status": 200,
           "capture": {
-            "ov": "$.items[?(@.item=='faq_2')].substepsDone"
+            "ov_list": "$.items"
+          }
+        },
+        {
+          "kind": "action",
+          "op": "transform",
+          "intent": "pick the stored sub-steps of faq_2",
+          "from_capture": "ov_list",
+          "expr": "[.[] | select(.item == \"faq_2\") | .substepsDone] | first",
+          "capture": {
+            "ov": "$"
           }
         },
         {
@@ -76,7 +109,7 @@
           "expected": {
             "kind": "capture_equals",
             "capture_name": "ov",
-            "value": "2"
+            "value": "{{expected_done}}"
           }
         }
       ],
@@ -94,6 +127,26 @@
         {
           "kind": "action",
           "op": "api",
+          "intent": "read the stored progress before writing",
+          "method": "GET",
+          "api_path": "/api/me/progress",
+          "capture": {
+            "before_list": "$.items"
+          }
+        },
+        {
+          "kind": "action",
+          "op": "transform",
+          "intent": "expected value is the higher of what is stored and what is written",
+          "from_capture": "before_list",
+          "expr": "([.[] | select(.item == \"faq_3\") | .substepsDone] | first // 0) | if . > 1 then . else 1 end",
+          "capture": {
+            "expected_done": "$"
+          }
+        },
+        {
+          "kind": "action",
+          "op": "api",
           "intent": "record sub-steps of faq_3",
           "method": "PUT",
           "api_path": "/api/me/progress/faq_3",
@@ -104,6 +157,9 @@
           "capture": {
             "it": "$.item",
             "done": "$.substepsDone"
+          },
+          "headers": {
+            "Origin": "{{secret:QA_BASE_URL}}"
           }
         },
         {
@@ -123,7 +179,7 @@
           "expected": {
             "kind": "capture_equals",
             "capture_name": "done",
-            "value": "1"
+            "value": "{{expected_done}}"
           }
         },
         {
@@ -134,7 +190,17 @@
           "api_path": "/api/me/progress",
           "status": 200,
           "capture": {
-            "ov": "$.items[?(@.item=='faq_3')].substepsDone"
+            "ov_list": "$.items"
+          }
+        },
+        {
+          "kind": "action",
+          "op": "transform",
+          "intent": "pick the stored sub-steps of faq_3",
+          "from_capture": "ov_list",
+          "expr": "[.[] | select(.item == \"faq_3\") | .substepsDone] | first",
+          "capture": {
+            "ov": "$"
           }
         },
         {
@@ -144,7 +210,7 @@
           "expected": {
             "kind": "capture_equals",
             "capture_name": "ov",
-            "value": "1"
+            "value": "{{expected_done}}"
           }
         }
       ],

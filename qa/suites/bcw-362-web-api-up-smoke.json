@@ -1,0 +1,49 @@
+{
+  "_about": "Epic BCW-297 only fixes web vitest tooling (undici load crash) and has no user-visible or API surface; this smoke suite checks that the web app serves and that the API behind its proxy still resolves the signed-in session user.",
+  "schema_version": "1.1.0",
+  "run_id": "bcw-362-web-api-up-smoke",
+  "config": {
+    "base_url": "http://localhost:3000",
+    "parallelism": 1,
+    "video": "fail",
+    "default_timeout_ms": 15000
+  },
+  "namespace": {
+    "run_id": "bcw-362-web-api-up-smoke",
+    "email": "qa+bcw-362-web-api-up-smoke@example.com",
+    "tag": "QA RUN bcw-362-web-api-up-smoke"
+  },
+  "scenarios": [
+    {
+      "name": "The web app serves and the proxied API knows the signed-in user",
+      "tags": ["smoke", "api", "happy-path"],
+      "session": true,
+      "steps": [
+        {
+          "kind": "action",
+          "op": "navigate",
+          "intent": "open the web app root",
+          "url": "/"
+        },
+        {
+          "kind": "action",
+          "op": "api",
+          "intent": "read the signed-in user through the web proxy",
+          "method": "GET",
+          "api_path": "/api/me",
+          "capture": { "me_email": "$.email" }
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "the API returns the QA login user's email",
+          "expected": {
+            "kind": "capture_equals",
+            "capture_name": "me_email",
+            "value": "{{secret:QA_LOGIN_EMAIL}}"
+          }
+        }
+      ]
+    }
+  ]
+}

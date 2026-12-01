@@ -26,6 +26,26 @@
         {
           "kind": "action",
           "op": "api",
+          "intent": "read the stored progress before writing",
+          "method": "GET",
+          "api_path": "/api/me/progress",
+          "capture": {
+            "before_list": "$.items"
+          }
+        },
+        {
+          "kind": "action",
+          "op": "transform",
+          "intent": "expected value is the higher of what is stored and what is written",
+          "from_capture": "before_list",
+          "expr": "([.[] | select(.item == \"setup_2\") | .substepsDone] | first // 0) | if . > 2 then . else 2 end",
+          "capture": {
+            "expected_done": "$"
+          }
+        },
+        {
+          "kind": "action",
+          "op": "api",
           "intent": "record two sub-steps of setup_2",
           "method": "PUT",
           "api_path": "/api/me/progress/setup_2",
@@ -34,6 +54,9 @@
           },
           "capture": {
             "first_done": "$.substepsDone"
+          },
+          "headers": {
+            "Origin": "{{secret:QA_BASE_URL}}"
           }
         },
         {
@@ -43,7 +66,7 @@
           "expected": {
             "kind": "capture_equals",
             "capture_name": "first_done",
-            "value": "2"
+            "value": "{{expected_done}}"
           }
         },
         {
@@ -57,6 +80,9 @@
           },
           "capture": {
             "second_done": "$.substepsDone"
+          },
+          "headers": {
+            "Origin": "{{secret:QA_BASE_URL}}"
           }
         },
         {
@@ -66,7 +92,7 @@
           "expected": {
             "kind": "capture_equals",
             "capture_name": "second_done",
-            "value": "2"
+            "value": "{{expected_done}}"
           }
         },
         {
@@ -76,7 +102,17 @@
           "method": "GET",
           "api_path": "/api/me/progress",
           "capture": {
-            "overview_done": "$.items[?(@.item=='setup_2')].substepsDone"
+            "overview_done_list": "$.items"
+          }
+        },
+        {
+          "kind": "action",
+          "op": "transform",
+          "intent": "pick the stored sub-steps of setup_2",
+          "from_capture": "overview_done_list",
+          "expr": "[.[] | select(.item == \"setup_2\") | .substepsDone] | first",
+          "capture": {
+            "overview_done": "$"
           }
         },
         {
@@ -86,7 +122,7 @@
           "expected": {
             "kind": "capture_equals",
             "capture_name": "overview_done",
-            "value": "2"
+            "value": "{{expected_done}}"
           }
         }
       ]
@@ -108,6 +144,9 @@
           "api_path": "/api/me/checkin",
           "capture": {
             "today": "$.streak.checkedInToday"
+          },
+          "headers": {
+            "Origin": "{{secret:QA_BASE_URL}}"
           }
         },
         {

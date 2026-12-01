@@ -31,7 +31,7 @@
           "method": "POST",
           "api_path": "/api/admin/reminder-rules",
           "body": {
-            "ruleId": "{{run_id}}-rule",
+            "ruleId": "qa322-rule",
             "name": "QA RUN {{run_id}} rule",
             "category": "inactivity",
             "enabled": true,
@@ -123,7 +123,17 @@
           "api_path": "/api/admin/reminder-rules/{{rid}}",
           "capture": {
             "cur2": "$.currentVersion",
-            "nver": "$.versions.length"
+            "nver_list": "$.versions"
+          }
+        },
+        {
+          "kind": "action",
+          "op": "transform",
+          "intent": "count the versions",
+          "from_capture": "nver_list",
+          "expr": "length",
+          "capture": {
+            "nver": "$"
           }
         },
         {

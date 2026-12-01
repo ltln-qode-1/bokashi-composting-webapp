@@ -1,0 +1,7 @@
+#!/usr/bin/env bash
+# QA_SEED_CMD: makes the signed-in QA user an admin. The seeding runs inside the api container,
+# where the app's own binary and database are. Prints {"admin_id": "..."} on stdout.
+set -euo pipefail
+[ -n "${QA_RUN_ID:-}" ] || { echo "qa-seed: QA_RUN_ID is empty" >&2; exit 1; }
+[ -n "${QA_LOGIN_EMAIL:-}" ] || { echo "qa-seed: QA_LOGIN_EMAIL is empty" >&2; exit 1; }
+docker compose exec -T api /api qa-seed "$QA_LOGIN_EMAIL"

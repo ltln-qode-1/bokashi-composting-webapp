@@ -60,7 +60,8 @@ export function SegmentCountsPage() {
   const dayId = useId();
   const { data, loading, failed, reload } = useSegments(day);
 
-  const empty = data !== null && data.day === "";
+  // The API echoes the asked-for day even when it has no rollup; a null rule version marks "nothing computed".
+  const empty = data !== null && (data.day === "" || data.segmentRuleVersion === null);
 
   return (
     <div className="flex flex-col gap-5">

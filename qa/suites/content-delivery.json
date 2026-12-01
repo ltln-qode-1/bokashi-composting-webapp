@@ -1,0 +1,364 @@
+{
+  "_about": "Learner delivery routes (BCW-195, BCW-192). The runner captures body fields only, never response headers, so the 304 step sends the checksum QA_SEED_CMD printed as the quoted ETag; the ETag header itself is not asserted. Seed extended in apps/api/cmd/api/qaseed.go.",
+  "schema_version": "1.1.0",
+  "run_id": "content-delivery",
+  "config": {
+    "base_url": "http://localhost:3000",
+    "parallelism": 1,
+    "video": "fail",
+    "default_timeout_ms": 15000
+  },
+  "namespace": {
+    "run_id": "content-delivery",
+    "email": "qa+content-delivery@example.com",
+    "tag": "QA RUN content-delivery"
+  },
+  "scenarios": [
+    {
+      "name": "The bundle is served and a repeat with its ETag gets 304",
+      "tags": [
+        "content-delivery",
+        "bundle",
+        "happy-path"
+      ],
+      "session": false,
+      "steps": [
+        {
+          "kind": "action",
+          "op": "api",
+          "intent": "read the en bundle",
+          "method": "GET",
+          "api_path": "/api/content/bundle?locale=en",
+          "capture": {
+            "faqs": "$.faqs",
+            "tutorials": "$.tutorials"
+          }
+        },
+        {
+          "kind": "action",
+          "op": "transform",
+          "intent": "count the seeded-or-published tutorials in the bundle",
+          "from_capture": "tutorials",
+          "expr": "(length > 0) | if . then 1 else 0 end",
+          "capture": {
+            "has_tutorials": "$"
+          }
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "the bundle carries published tutorials",
+          "expected": {
+            "kind": "capture_equals",
+            "capture_name": "has_tutorials",
+            "value": "1"
+          }
+        },
+        {
+          "kind": "action",
+          "op": "api",
+          "intent": "read the seeded published tutorial",
+          "method": "GET",
+          "api_path": "/api/content/tutorials/{{secret:QA_SEED_PUBLISHED_TUTORIAL_ID}}",
+          "capture": {
+            "pub_id": "$.id"
+          }
+        },
+        {
+          "kind": "action",
+          "op": "transform",
+          "intent": "count seeded published tutorials in the bundle",
+          "from_capture": "tutorials",
+          "expr": "[.[] | select(.id == $pid)] | length",
+          "capture": {
+            "bundle_pub": "$"
+          },
+          "vars": {
+            "pid": "pub_id"
+          }
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "the published tutorial is in the bundle",
+          "expected": {
+            "kind": "capture_equals",
+            "capture_name": "bundle_pub",
+            "value": "1"
+          }
+        },
+        {
+          "kind": "action",
+          "op": "transform",
+          "intent": "count the draft-only tutorial in the bundle",
+          "from_capture": "tutorials",
+          "expr": "[.[] | select(.title | startswith(\"QA draft-only tutorial\"))] | length",
+          "capture": {
+            "bundle_draft": "$"
+          }
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "the draft-only tutorial is not in the bundle",
+          "expected": {
+            "kind": "capture_equals",
+            "capture_name": "bundle_draft",
+            "value": "0"
+          }
+        },
+        {
+          "kind": "action",
+          "op": "api",
+          "intent": "read the seeded FAQ",
+          "method": "GET",
+          "api_path": "/api/content/faqs/{{secret:QA_SEED_FAQ_ID}}",
+          "capture": {
+            "faq_id": "$.id"
+          }
+        },
+        {
+          "kind": "action",
+          "op": "transform",
+          "intent": "count the seeded FAQ in the bundle",
+          "from_capture": "faqs",
+          "expr": "[.[] | select(.id == $fid)] | length",
+          "capture": {
+            "bundle_faq": "$"
+          },
+          "vars": {
+            "fid": "faq_id"
+          }
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "the published FAQ is in the bundle",
+          "expected": {
+            "kind": "capture_equals",
+            "capture_name": "bundle_faq",
+            "value": "1"
+          }
+        },
+        {
+          "kind": "action",
+          "op": "api",
+          "intent": "repeat with the seeded bundle's quoted ETag",
+          "method": "GET",
+          "api_path": "/api/content/bundle?locale=en",
+          "headers": {
+            "If-None-Match": "\"{{secret:QA_SEED_BUNDLE_CHECKSUM}}\""
+          },
+          "status": 304
+        }
+      ]
+    },
+    {
+      "name": "Tutorials list shows published only and a draft slug is a 404",
+      "tags": [
+        "content-delivery",
+        "tutorials",
+        "happy-path"
+      ],
+      "session": false,
+      "steps": [
+        {
+          "kind": "action",
+          "op": "api",
+          "intent": "read the published tutorial by slug",
+          "method": "GET",
+          "api_path": "/api/content/tutorials/{{secret:QA_SEED_PUBLISHED_TUTORIAL_ID}}",
+          "capture": {
+            "pub_id": "$.id"
+          }
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "the published slug returns that tutorial",
+          "expected": {
+            "kind": "capture_equals",
+            "capture_name": "pub_id",
+            "value": "{{secret:QA_SEED_PUBLISHED_TUTORIAL_ID}}"
+          }
+        },
+        {
+          "kind": "action",
+          "op": "api",
+          "intent": "list tutorials",
+          "method": "GET",
+          "api_path": "/api/content/tutorials",
+          "capture": {
+            "items": "$.items"
+          }
+        },
+        {
+          "kind": "action",
+          "op": "transform",
+          "intent": "count listed tutorials whose title marks a draft",
+          "from_capture": "items",
+          "expr": "[.[] | select(.title | startswith(\"QA draft-only tutorial\"))] | length",
+          "capture": {
+            "draft_listed": "$"
+          }
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "no draft-only tutorial is listed",
+          "expected": {
+            "kind": "capture_equals",
+            "capture_name": "draft_listed",
+            "value": "0"
+          }
+        },
+        {
+          "kind": "action",
+          "op": "transform",
+          "intent": "count listed seeded published tutorials (1 or 0)",
+          "from_capture": "items",
+          "expr": "[.[] | select(.title | startswith(\"QA published tutorial\"))] | length | if . > 0 then 1 else 0 end",
+          "capture": {
+            "pub_listed": "$"
+          }
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "a published tutorial is listed",
+          "expected": {
+            "kind": "capture_equals",
+            "capture_name": "pub_listed",
+            "value": "1"
+          }
+        },
+        {
+          "kind": "action",
+          "op": "api",
+          "intent": "request the draft-only slug",
+          "method": "GET",
+          "api_path": "/api/content/tutorials/{{secret:QA_SEED_DRAFT_TUTORIAL_ID}}",
+          "status": 404,
+          "capture": {
+            "draft_err": "$.error"
+          }
+        },
+        {
+          "kind": "action",
+          "op": "api",
+          "intent": "request an unknown slug",
+          "method": "GET",
+          "api_path": "/api/content/tutorials/tut_qa_unknown_{{run_id}}",
+          "status": 404,
+          "capture": {
+            "unknown_err": "$.error"
+          }
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "the draft slug gets the not-found error",
+          "expected": {
+            "kind": "capture_equals",
+            "capture_name": "draft_err",
+            "value": "not found"
+          }
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "an unknown slug gets the same error",
+          "expected": {
+            "kind": "capture_equals",
+            "capture_name": "unknown_err",
+            "value": "not found"
+          }
+        }
+      ]
+    },
+    {
+      "name": "A published FAQ returns its relation arrays",
+      "tags": [
+        "content-delivery",
+        "faqs",
+        "happy-path"
+      ],
+      "session": false,
+      "steps": [
+        {
+          "kind": "action",
+          "op": "api",
+          "intent": "read the seeded FAQ",
+          "method": "GET",
+          "api_path": "/api/content/faqs/{{secret:QA_SEED_FAQ_ID}}",
+          "capture": {
+            "faq_id": "$.id",
+            "tag_ids": "$.tagIds",
+            "related": "$.relatedTutorialIds",
+            "related_first": "$.relatedTutorialIds[0]"
+          }
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "the FAQ is the seeded one",
+          "expected": {
+            "kind": "capture_equals",
+            "capture_name": "faq_id",
+            "value": "{{secret:QA_SEED_FAQ_ID}}"
+          }
+        },
+        {
+          "kind": "action",
+          "op": "transform",
+          "intent": "count tagIds (array present)",
+          "from_capture": "tag_ids",
+          "expr": "length",
+          "capture": {
+            "tag_count": "$"
+          }
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "tagIds is an empty array",
+          "expected": {
+            "kind": "capture_equals",
+            "capture_name": "tag_count",
+            "value": "0"
+          }
+        },
+        {
+          "kind": "action",
+          "op": "transform",
+          "intent": "count relatedTutorialIds",
+          "from_capture": "related",
+          "expr": "length",
+          "capture": {
+            "related_count": "$"
+          }
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "relatedTutorialIds has one entry",
+          "expected": {
+            "kind": "capture_equals",
+            "capture_name": "related_count",
+            "value": "1"
+          }
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "the related tutorial is the seeded published one",
+          "expected": {
+            "kind": "capture_equals",
+            "capture_name": "related_first",
+            "value": "{{secret:QA_SEED_PUBLISHED_TUTORIAL_ID}}"
+          }
+        }
+      ]
+    }
+  ]
+}

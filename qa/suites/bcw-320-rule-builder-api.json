@@ -32,7 +32,7 @@
           "api_path": "/api/admin/gamification/rules",
           "body": {
             "body": {
-              "id": "{{run_id}}-rule",
+              "id": "qa320-rule",
               "version": 1,
               "dsl": "1",
               "kind": "badge",
@@ -44,7 +44,7 @@
               },
               "reward": {
                 "type": "badge",
-                "badgeId": "{{run_id}}-badge"
+                "badgeId": "qa320-badge"
               },
               "repeatability": "once"
             }
@@ -54,6 +54,9 @@
             "kind": "$.kind",
             "draft": "$.draftVersion",
             "current": "$.currentVersion"
+          },
+          "headers": {
+            "Origin": "{{secret:QA_BASE_URL}}"
           }
         },
         {
@@ -94,7 +97,7 @@
           "api_path": "/api/admin/gamification/rules/{{rule_id}}/draft",
           "body": {
             "body": {
-              "id": "{{run_id}}-rule",
+              "id": "qa320-rule",
               "version": 1,
               "dsl": "1",
               "kind": "badge",
@@ -106,13 +109,16 @@
               },
               "reward": {
                 "type": "badge",
-                "badgeId": "{{run_id}}-badge"
+                "badgeId": "qa320-badge"
               },
               "repeatability": "once"
             }
           },
           "capture": {
             "edited_min": "$.versions[0].body.condition.min"
+          },
+          "headers": {
+            "Origin": "{{secret:QA_BASE_URL}}"
           }
         },
         {
@@ -134,6 +140,9 @@
           "capture": {
             "pub_current": "$.currentVersion",
             "pub_draft": "$.draftVersion"
+          },
+          "headers": {
+            "Origin": "{{secret:QA_BASE_URL}}"
           }
         },
         {
@@ -192,7 +201,10 @@
           "op": "api",
           "intent": "admin removes the QA rule",
           "method": "DELETE",
-          "api_path": "/api/admin/gamification/rules/{{rule_id}}"
+          "api_path": "/api/admin/gamification/rules/{{rule_id}}",
+          "headers": {
+            "Origin": "{{secret:QA_BASE_URL}}"
+          }
         }
       ]
     },
@@ -214,7 +226,7 @@
           "api_path": "/api/admin/gamification/rules",
           "body": {
             "body": {
-              "id": "{{run_id}}-bad",
+              "id": "qa320-bad",
               "version": 1,
               "dsl": "1",
               "kind": "badge",
@@ -226,7 +238,7 @@
               },
               "reward": {
                 "type": "badge",
-                "badgeId": "{{run_id}}-badge"
+                "badgeId": "qa320-badge"
               },
               "repeatability": "once"
             }
@@ -234,7 +246,10 @@
           "capture": {
             "err": "$.error"
           },
-          "status": 422
+          "status": 422,
+          "headers": {
+            "Origin": "{{secret:QA_BASE_URL}}"
+          }
         },
         {
           "kind": "assert",

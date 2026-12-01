@@ -29,6 +29,9 @@
           "intent": "send a recommendation_shown and a recommendation_clicked event",
           "method": "POST",
           "api_path": "/api/events",
+          "headers": {
+            "Origin": "{{secret:QA_BASE_URL}}"
+          },
           "body": {
             "events": [
               {
@@ -73,6 +76,9 @@
           "intent": "send step_complete for layers 1 and 2",
           "method": "POST",
           "api_path": "/api/events",
+          "headers": {
+            "Origin": "{{secret:QA_BASE_URL}}"
+          },
           "body": {
             "events": [
               {
@@ -108,6 +114,9 @@
           "intent": "a recommendation event carrying a feature target is rejected",
           "method": "POST",
           "api_path": "/api/events",
+          "headers": {
+            "Origin": "{{secret:QA_BASE_URL}}"
+          },
           "body": {
             "events": [
               {

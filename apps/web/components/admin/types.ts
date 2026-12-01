@@ -50,4 +50,13 @@ export interface Overview {
   /** Visits started per local hour of day, 0-23. */
   hours: number[];
   funnel: { users: number; step1: number; allSteps: number; faqTab: number; faqDetail: number };
+  /** Optional: share (0-100) of new users back on day 1/7/30; null when nobody is old enough. */
+  retention?: { d1: number | null; d7: number | null; d30: number | null };
+  /** Optional: check-in, streak, badge and completion counts. */
+  motivation?: {
+    checkinUsers: number;
+    avgStreak: number;
+    badgesEarned: number;
+    completionFunnel: { eventType: "step_complete" | "faq_complete"; target: string; users: number }[];
+  };
 }

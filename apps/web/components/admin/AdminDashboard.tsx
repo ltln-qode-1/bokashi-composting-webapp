@@ -6,9 +6,11 @@ import { ExportMenu } from "./ExportMenu";
 import { exportChartPng } from "./exportPng";
 import { FeatureChart } from "./FeatureChart";
 import { Funnel } from "./Funnel";
+import { MotivationCard } from "./motivation";
 import { KpiCards, pagesPerVisit } from "./KpiCards";
 import { pageRows, PagesTable } from "./PagesTable";
 import { chartFileName, DEFAULT_FILTERS, exportHref, formatNumber, rangeText } from "./query";
+import { RetentionCard } from "./retention";
 import { Segmented } from "./Segmented";
 import { TrafficChart } from "./TrafficChart";
 import type { Device, Filters, OverviewRange } from "./types";
@@ -91,6 +93,10 @@ export function AdminDashboard() {
               <UsersCard data={data} />
             </div>
             <Funnel data={data} />
+            <div className="flex flex-wrap items-stretch gap-4">
+              <RetentionCard data={data} />
+              <MotivationCard data={data} />
+            </div>
           </>
         )}
 

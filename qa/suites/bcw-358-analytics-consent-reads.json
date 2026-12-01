@@ -1,0 +1,140 @@
+{
+  "_about": "Epic BCW-39 (analytics-segments: Consent and reads) shipped the admin analytics read API (BCW-163) over consent-filtered segment-daily data (BCW-157, BCW-160). Read-only API scenario as the admin QA user; a never-used tutorial id and a past range give an empty but well-formed consent-filtered read. Neighbouring suites bcw-330, bcw-335, bcw-337 and bcw-338 cover screens and day validation.",
+  "schema_version": "1.1.0",
+  "run_id": "bcw-358-analytics-consent-reads",
+  "config": {
+    "base_url": "http://localhost:3000",
+    "parallelism": 1,
+    "video": "fail",
+    "default_timeout_ms": 15000
+  },
+  "namespace": {
+    "run_id": "bcw-358-analytics-consent-reads",
+    "email": "qa+bcw-358-analytics-consent-reads@example.com",
+    "tag": "QA RUN bcw-358-analytics-consent-reads"
+  },
+  "scenarios": [
+    {
+      "name": "Admin reads consent-filtered funnel and drop-off for a range with no learners",
+      "tags": [
+        "analytics",
+        "consent",
+        "admin",
+        "api",
+        "happy-path"
+      ],
+      "session": true,
+      "steps": [
+        {
+          "kind": "action",
+          "op": "api",
+          "intent": "read the funnel of a tutorial nobody has consented data for",
+          "method": "GET",
+          "api_path": "/api/admin/analytics/funnels/qa-bcw-358-analytics-consent-reads?from=2000-01-01&to=2000-01-07",
+          "status": 200,
+          "capture": {
+            "tutorial": "$.tutorialId",
+            "from": "$.from",
+            "to": "$.to",
+            "steps": "$.steps.length"
+          }
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "the funnel echoes the tutorial id",
+          "expected": {
+            "kind": "capture_equals",
+            "capture_name": "tutorial",
+            "value": "qa-bcw-358-analytics-consent-reads"
+          }
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "the funnel echoes the range start",
+          "expected": {
+            "kind": "capture_equals",
+            "capture_name": "from",
+            "value": "2000-01-01"
+          }
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "no non-consented rows leak into the funnel",
+          "expected": {
+            "kind": "capture_equals",
+            "capture_name": "steps",
+            "value": "0"
+          }
+        },
+        {
+          "kind": "action",
+          "op": "api",
+          "intent": "read the drop-off of the same tutorial",
+          "method": "GET",
+          "api_path": "/api/admin/analytics/dropoff?tutorialId=qa-bcw-358-analytics-consent-reads&from=2000-01-01&to=2000-01-07",
+          "status": 200,
+          "capture": {
+            "dtutorial": "$.tutorialId",
+            "drows": "$.rows.length"
+          }
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "the drop-off echoes the tutorial id",
+          "expected": {
+            "kind": "capture_equals",
+            "capture_name": "dtutorial",
+            "value": "qa-bcw-358-analytics-consent-reads"
+          }
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "no drop-off rows without consented learners",
+          "expected": {
+            "kind": "capture_equals",
+            "capture_name": "drows",
+            "value": "0"
+          }
+        },
+        {
+          "kind": "action",
+          "op": "api",
+          "intent": "read segment counts for a past day",
+          "method": "GET",
+          "api_path": "/api/admin/analytics/segments?day=2000-01-03",
+          "status": 200,
+          "capture": {
+            "day": "$.day",
+            "new_count": "$.counts.new",
+            "churned": "$.counts.churned"
+          }
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "the segment read echoes the day",
+          "expected": {
+            "kind": "capture_equals",
+            "capture_name": "day",
+            "value": "2000-01-03"
+          }
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "no consented learners are counted as new",
+          "expected": {
+            "kind": "capture_equals",
+            "capture_name": "new_count",
+            "value": "0"
+          }
+        }
+      ]
+    }
+  ]
+}

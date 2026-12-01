@@ -67,7 +67,9 @@ func NewRouter(d *app.Deps) http.Handler {
 		gamification.RegisterAdmin(api, d)
 		tutorials.Register(api, d)
 		faqs.Register(api, d)
-		contentguard.Register(api, d)
+		if guarded := contentguard.Register(api, d); guarded != nil {
+			tutorials.RegisterRollback(guarded, d)
+		}
 		analyticsread.Register(api, d)
 		rolluphealth.Register(api, d.RollupHealth, func(r *http.Request) bool {
 			u, ok := auth.UserFrom(r.Context())

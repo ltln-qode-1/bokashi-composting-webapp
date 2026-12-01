@@ -1,0 +1,191 @@
+{
+  "_about": "Epic BCW-102 shipped the gamification rule builder admin screens (BCW-225); the API-level flow is covered by bcw-320-rule-builder-api.json, so this suite drives the screen itself: an admin fills the new-rule form and the rules admin API returns the saved draft.",
+  "schema_version": "1.1.0",
+  "run_id": "bcw-345-rule-builder-screen",
+  "config": {
+    "base_url": "http://localhost:3000",
+    "parallelism": 1,
+    "video": "fail",
+    "default_timeout_ms": 15000
+  },
+  "namespace": {
+    "run_id": "bcw-345-rule-builder-screen",
+    "email": "qa+bcw-345-rule-builder-screen@example.com",
+    "tag": "QA RUN bcw-345-rule-builder-screen"
+  },
+  "scenarios": [
+    {
+      "name": "Admin creates a badge rule on the builder screen and the rules API returns it as a draft",
+      "tags": [
+        "gamification",
+        "admin",
+        "ui",
+        "happy-path"
+      ],
+      "session": true,
+      "setup": [],
+      "steps": [
+        {
+          "kind": "action",
+          "op": "navigate",
+          "intent": "open the new rule form",
+          "url": "/admin/gamification/new"
+        },
+        {
+          "kind": "action",
+          "op": "fill",
+          "intent": "enter the rule key",
+          "target": {
+            "by": "label",
+            "name": "Mã quy tắc",
+            "exact": true
+          },
+          "value": "{{run_id}}-ui"
+        },
+        {
+          "kind": "action",
+          "op": "fill",
+          "intent": "enter the scoring event",
+          "target": {
+            "by": "label",
+            "name": "Sự kiện tính điểm",
+            "exact": true
+          },
+          "value": "step_complete"
+        },
+        {
+          "kind": "action",
+          "op": "fill",
+          "intent": "enter the badge id",
+          "target": {
+            "by": "label",
+            "name": "Mã huy hiệu",
+            "exact": true
+          },
+          "value": "{{run_id}}-badge"
+        },
+        {
+          "kind": "action",
+          "op": "fill",
+          "intent": "enter the threshold",
+          "target": {
+            "by": "label",
+            "name": "Ngưỡng đạt",
+            "exact": true
+          },
+          "value": "3"
+        },
+        {
+          "kind": "action",
+          "op": "click",
+          "intent": "save the draft",
+          "target": {
+            "by": "role",
+            "role": "button",
+            "name": "Lưu bản nháp"
+          }
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "the screen moves on to the saved rule",
+          "expected": {
+            "kind": "url_contains",
+            "url": "/admin/gamification/"
+          }
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "the saved rule's page shows our rule key",
+          "expected": {
+            "kind": "text_present",
+            "text": "{{run_id}}-ui"
+          }
+        },
+        {
+          "kind": "action",
+          "op": "api",
+          "intent": "read the rules list back as the admin",
+          "method": "GET",
+          "api_path": "/api/admin/gamification/rules",
+          "capture": {
+            "rules": "$.items"
+          }
+        },
+        {
+          "kind": "action",
+          "op": "transform",
+          "intent": "pick the rule the screen created",
+          "from_capture": "rules",
+          "expr": "[.[] | select(.key == \"bcw-345-rule-builder-screen-ui\")][0]",
+          "capture": {
+            "saved_id": "$.id",
+            "saved_kind": "$.kind",
+            "saved_draft": "$.draftVersion",
+            "saved_current": "$.currentVersion"
+          }
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "the API lists it as a badge rule",
+          "expected": {
+            "kind": "capture_equals",
+            "capture_name": "saved_kind",
+            "value": "badge"
+          }
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "it is an unpublished draft v1",
+          "expected": {
+            "kind": "capture_equals",
+            "capture_name": "saved_draft",
+            "value": "1"
+          }
+        },
+        {
+          "kind": "action",
+          "op": "api",
+          "intent": "open the saved rule and read the stored threshold",
+          "method": "GET",
+          "api_path": "/api/admin/gamification/rules/{{saved_id}}",
+          "capture": {
+            "stored_min": "$.versions[0].body.condition.min",
+            "stored_badge": "$.versions[0].body.reward.badgeId"
+          }
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "the stored draft holds the threshold typed on the screen",
+          "expected": {
+            "kind": "capture_equals",
+            "capture_name": "stored_min",
+            "value": "3"
+          }
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "the stored draft holds the badge id typed on the screen",
+          "expected": {
+            "kind": "capture_equals",
+            "capture_name": "stored_badge",
+            "value": "bcw-345-rule-builder-screen-badge"
+          }
+        },
+        {
+          "kind": "action",
+          "op": "api",
+          "intent": "admin removes the QA rule",
+          "method": "DELETE",
+          "api_path": "/api/admin/gamification/rules/{{saved_id}}"
+        }
+      ],
+      "_note": "The session user must be an admin; that is part of the QA seed, not this suite."
+    }
+  ]
+}

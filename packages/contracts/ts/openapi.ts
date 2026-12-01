@@ -2231,12 +2231,311 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/admin/analytics/funnels/{tutorialId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Per-step funnel of a tutorial over a cohort-day range
+         * @description Counts only, summed over the cohort days from..to (inclusive, at most 366 days). Admins only.
+         */
+        get: {
+            parameters: {
+                query: {
+                    from: string;
+                    to: string;
+                };
+                header?: never;
+                path: {
+                    tutorialId: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK. */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["AnalyticsFunnel"];
+                    };
+                };
+                /** @description invalid_date or invalid_range. */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                401: components["responses"]["Unauthorized"];
+                /** @description forbidden_role. */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/admin/analytics/dropoff": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Drop-off between consecutive funnel steps
+         * @description dropOffUsers is fromUsers minus toUsers; conversionRate is null when fromUsers is 0. Admins only.
+         */
+        get: {
+            parameters: {
+                query: {
+                    tutorialId: string;
+                    from: string;
+                    to: string;
+                };
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK. */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["AnalyticsDropOff"];
+                    };
+                };
+                /** @description invalid_param, invalid_date or invalid_range. */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                401: components["responses"]["Unauthorized"];
+                /** @description forbidden_role. */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/admin/analytics/segments": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Segment head counts as of a day
+         * @description Counts per segment and per day basis; no user ids. Admins only.
+         */
+        get: {
+            parameters: {
+                query: {
+                    day?: string;
+                };
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK. */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["AnalyticsSegments"];
+                    };
+                };
+                /** @description invalid_date. */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                401: components["responses"]["Unauthorized"];
+                /** @description forbidden_role. */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/admin/analytics/freshness": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Latest rollup run of every analytics job
+         * @description Status and finish time of the most recent rollup_run row per job. Admins only.
+         */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK. */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["AnalyticsFreshness"];
+                    };
+                };
+                401: components["responses"]["Unauthorized"];
+                /** @description forbidden_role. */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
         Error: {
             error: string;
+        };
+        AnalyticsFunnelStep: {
+            stepIndex: number;
+            entered: number;
+            completed: number;
+            /** @description completed / entered, null when entered is 0. */
+            conversion: number | null;
+        };
+        AnalyticsFunnel: {
+            tutorialId: string;
+            /** Format: date */
+            from: string;
+            /** Format: date */
+            to: string;
+            /** @description Null when the range has no rows. */
+            definitionVersion: number | null;
+            steps: components["schemas"]["AnalyticsFunnelStep"][];
+        };
+        AnalyticsDropOffRow: {
+            fromStep: number;
+            toStep: number;
+            fromUsers: number;
+            toUsers: number;
+            /** @description fromUsers - toUsers. */
+            dropOffUsers: number;
+            /** @description toUsers / fromUsers, null when fromUsers is 0. */
+            conversionRate: number | null;
+        };
+        AnalyticsDropOff: {
+            tutorialId: string;
+            /** Format: date */
+            from: string;
+            /** Format: date */
+            to: string;
+            definitionVersion: number | null;
+            rows: components["schemas"]["AnalyticsDropOffRow"][];
+        };
+        AnalyticsSegments: {
+            /** @description The computed day answered; empty when nothing has been computed yet. */
+            day: string;
+            segmentRuleVersion: number | null;
+            /** @description Users per segment (new, activated, engaged, power, at_risk, dormant, churned). */
+            counts: {
+                [key: string]: number;
+            };
+            /** @description The same users by how their day was cut (account_tz, utc_fallback). */
+            dayBasisCounts: {
+                [key: string]: number;
+            };
+            /** Format: date-time */
+            computedAt: string | null;
+        };
+        AnalyticsJobRun: {
+            jobName: string;
+            /** Format: date */
+            runDayUtc: string;
+            /** @enum {string} */
+            status: "running" | "succeeded" | "failed" | "skipped_locked";
+            /** Format: date-time */
+            startedAt: string;
+            /** Format: date-time */
+            finishedAt: string | null;
+        };
+        AnalyticsFreshness: {
+            jobs: components["schemas"]["AnalyticsJobRun"][];
         };
         ConfigBundle: {
             version: number;

@@ -13,6 +13,7 @@ import (
 	"github.com/go-chi/chi/v5/middleware"
 
 	"github.com/ltln/bokashi-composting-webapp/apps/api/internal/analytics"
+	"github.com/ltln/bokashi-composting-webapp/apps/api/internal/analyticsread"
 	"github.com/ltln/bokashi-composting-webapp/apps/api/internal/app"
 	"github.com/ltln/bokashi-composting-webapp/apps/api/internal/auth"
 	"github.com/ltln/bokashi-composting-webapp/apps/api/internal/bundle"
@@ -61,6 +62,7 @@ func NewRouter(d *app.Deps) http.Handler {
 		reminders.RegisterRules(api, d)
 		streakclose.Register(api, d)
 		gamification.RegisterAdmin(api, d)
+		analyticsread.Register(api, d)
 		rolluphealth.Register(api, d)
 	})
 

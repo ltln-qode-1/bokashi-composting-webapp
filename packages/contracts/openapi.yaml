@@ -54,6 +54,77 @@ components:
       required: [error]
       properties:
         error: { type: string }
+    AnalyticsFunnelStep:
+      type: object
+      required: [stepIndex, entered, completed, conversion]
+      properties:
+        stepIndex: { type: integer, minimum: 0 }
+        entered: { type: integer, minimum: 0 }
+        completed: { type: integer, minimum: 0 }
+        conversion: { type: [number, "null"], description: "completed / entered, null when entered is 0." }
+    AnalyticsFunnel:
+      type: object
+      required: [tutorialId, from, to, definitionVersion, steps]
+      properties:
+        tutorialId: { type: string }
+        from: { type: string, format: date }
+        to: { type: string, format: date }
+        definitionVersion: { type: [integer, "null"], description: "Null when the range has no rows." }
+        steps:
+          type: array
+          items: { $ref: "#/components/schemas/AnalyticsFunnelStep" }
+    AnalyticsDropOffRow:
+      type: object
+      required: [fromStep, toStep, fromUsers, toUsers, dropOffUsers, conversionRate]
+      properties:
+        fromStep: { type: integer, minimum: 0 }
+        toStep: { type: integer, minimum: 1 }
+        fromUsers: { type: integer, minimum: 0 }
+        toUsers: { type: integer, minimum: 0 }
+        dropOffUsers: { type: integer, minimum: 0, description: "fromUsers - toUsers." }
+        conversionRate: { type: [number, "null"], description: "toUsers / fromUsers, null when fromUsers is 0." }
+    AnalyticsDropOff:
+      type: object
+      required: [tutorialId, from, to, definitionVersion, rows]
+      properties:
+        tutorialId: { type: string }
+        from: { type: string, format: date }
+        to: { type: string, format: date }
+        definitionVersion: { type: [integer, "null"] }
+        rows:
+          type: array
+          items: { $ref: "#/components/schemas/AnalyticsDropOffRow" }
+    AnalyticsSegments:
+      type: object
+      required: [day, segmentRuleVersion, counts, dayBasisCounts, computedAt]
+      properties:
+        day: { type: string, description: "The computed day answered; empty when nothing has been computed yet." }
+        segmentRuleVersion: { type: [integer, "null"] }
+        counts:
+          type: object
+          description: Users per segment (new, activated, engaged, power, at_risk, dormant, churned).
+          additionalProperties: { type: integer, minimum: 0 }
+        dayBasisCounts:
+          type: object
+          description: The same users by how their day was cut (account_tz, utc_fallback).
+          additionalProperties: { type: integer, minimum: 0 }
+        computedAt: { type: [string, "null"], format: date-time }
+    AnalyticsJobRun:
+      type: object
+      required: [jobName, runDayUtc, status, startedAt, finishedAt]
+      properties:
+        jobName: { type: string }
+        runDayUtc: { type: string, format: date }
+        status: { type: string, enum: [running, succeeded, failed, skipped_locked] }
+        startedAt: { type: string, format: date-time }
+        finishedAt: { type: [string, "null"], format: date-time }
+    AnalyticsFreshness:
+      type: object
+      required: [jobs]
+      properties:
+        jobs:
+          type: array
+          items: { $ref: "#/components/schemas/AnalyticsJobRun" }
     ConfigBundle:
       type: object
       required: [version, schemaVersion, minClientVersion, content]
@@ -1839,3 +1910,116 @@ paths:
               schema: { $ref: "#/components/schemas/Error" }
         "401": { $ref: "#/components/responses/Unauthorized" }
         "403": { $ref: "#/components/responses/Forbidden" }
+
+  /api/admin/analytics/funnels/{tutorialId}:
+    get:
+      tags: [admin]
+      summary: Per-step funnel of a tutorial over a cohort-day range
+      description: >
+        Counts only, summed over the cohort days from..to (both inclusive, ISO
+        dates, at most 366 days, from not after to). Uses the newest funnel
+        definition version that has rows in the range. Reads funnel_step_daily
+        and writes nothing. Admins only (users.is_admin).
+      security: [{ session: [] }]
+      parameters:
+        - { name: tutorialId, in: path, required: true, schema: { type: string, minLength: 1, maxLength: 200 } }
+        - { name: from, in: query, required: true, schema: { type: string, format: date } }
+        - { name: to, in: query, required: true, schema: { type: string, format: date } }
+      responses:
+        "200":
+          description: OK. steps is empty when the range has no rollup rows.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/AnalyticsFunnel" }
+        "400":
+          description: invalid_date (missing or not YYYY-MM-DD) or invalid_range (from after to, or more than 366 days). Checked before any query.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Error" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403":
+          description: forbidden_role.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Error" }
+
+  /api/admin/analytics/dropoff:
+    get:
+      tags: [admin]
+      summary: Drop-off between consecutive funnel steps
+      description: >
+        Counts only, summed over the cohort days from..to. dropOffUsers is
+        fromUsers minus toUsers; conversionRate is toUsers / fromUsers, null
+        when fromUsers is 0. Same range rules as the funnel route. Admins only.
+      security: [{ session: [] }]
+      parameters:
+        - { name: tutorialId, in: query, required: true, schema: { type: string, minLength: 1, maxLength: 200 } }
+        - { name: from, in: query, required: true, schema: { type: string, format: date } }
+        - { name: to, in: query, required: true, schema: { type: string, format: date } }
+      responses:
+        "200":
+          description: OK.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/AnalyticsDropOff" }
+        "400":
+          description: invalid_param (tutorialId missing or too long), invalid_date or invalid_range.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Error" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403":
+          description: forbidden_role.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Error" }
+
+  /api/admin/analytics/segments:
+    get:
+      tags: [admin]
+      summary: Segment head counts as of a day
+      description: >
+        Head counts per segment of the newest segment rule version computed on
+        the day (the latest computed day when day is omitted). No user ids and
+        no per-user rows. Admins only.
+      security: [{ session: [] }]
+      parameters:
+        - { name: day, in: query, required: false, schema: { type: string, format: date } }
+      responses:
+        "200":
+          description: OK. All segments are present, 0 when empty.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/AnalyticsSegments" }
+        "400":
+          description: invalid_date.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Error" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403":
+          description: forbidden_role.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Error" }
+
+  /api/admin/analytics/freshness:
+    get:
+      tags: [admin]
+      summary: Latest rollup run of every analytics job
+      description: >
+        Status and finish time of the most recent rollup_run row per job, so
+        screens can show how fresh the numbers are. Admins only.
+      security: [{ session: [] }]
+      responses:
+        "200":
+          description: OK. jobs is empty before any job has run.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/AnalyticsFreshness" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403":
+          description: forbidden_role.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Error" }

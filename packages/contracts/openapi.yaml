@@ -577,6 +577,70 @@ components:
         enabled: { type: boolean }
         cancelledPending: { type: integer, format: int64 }
 
+    GamRuleSummary:
+      type: object
+      required: [id, key, kind, currentVersion, draftVersion, createdAt]
+      properties:
+        id: { type: string, format: uuid }
+        key: { type: string }
+        kind: { type: string, enum: [badge, challenge, streak] }
+        currentVersion: { type: integer, minimum: 0, description: "Published version number, 0 while none." }
+        draftVersion: { type: integer, minimum: 0, description: "Open draft version number, 0 without a draft." }
+        createdAt: { type: string, format: date-time }
+    GamRuleList:
+      type: object
+      required: [items]
+      properties:
+        items:
+          type: array
+          items: { $ref: "#/components/schemas/GamRuleSummary" }
+    GamRuleVersion:
+      type: object
+      required: [id, version, status, body, schemaVersion, publishedAt, publishedBy]
+      properties:
+        id: { type: string, format: uuid }
+        version: { type: integer, minimum: 1 }
+        status: { type: string, enum: [draft, published, retired] }
+        body: { type: object, additionalProperties: true, description: "A DSL v1 rule body." }
+        schemaVersion: { type: string }
+        publishedAt: { type: string, format: date-time, nullable: true }
+        publishedBy: { type: string, format: uuid, nullable: true }
+    GamRuleDetail:
+      allOf:
+        - $ref: "#/components/schemas/GamRuleSummary"
+        - type: object
+          required: [versions]
+          properties:
+            versions:
+              type: array
+              description: Newest first.
+              items: { $ref: "#/components/schemas/GamRuleVersion" }
+    GamRuleWrite:
+      type: object
+      required: [body]
+      additionalProperties: false
+      properties:
+        body: { type: object, additionalProperties: true, description: "A DSL v1 rule body; unknown fields are rejected." }
+    GamRuleRollback:
+      type: object
+      required: [toVersion]
+      additionalProperties: false
+      properties:
+        toVersion: { type: integer, minimum: 1, description: "A published or retired version whose body is copied into a new version." }
+    GamValidationDetail:
+      type: object
+      required: [path, message]
+      properties:
+        path: { type: string }
+        message: { type: string }
+    GamValidationError:
+      type: object
+      required: [error, details]
+      properties:
+        error: { type: string }
+        details:
+          type: array
+          items: { $ref: "#/components/schemas/GamValidationDetail" }
 
     ReminderCategory:
       type: string
@@ -1289,6 +1353,204 @@ paths:
           content:
             application/json:
               schema: { $ref: "#/components/schemas/Error" }
+
+  /api/admin/gamification/rules:
+    get:
+      tags: [admin]
+      summary: List live gamification rules
+      description: >
+        Soft-deleted rules are hidden.
+      security: [{ session: [] }]
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/GamRuleList" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+    post:
+      tags: [admin]
+      summary: Create a rule with draft version 1
+      description: >
+        The rule key is body.id. Appends one audit row per attempt. Non-admins get 403 and a denied audit row.
+      security: [{ session: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/GamRuleWrite" }
+      responses:
+        "201":
+          description: Created.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/GamRuleDetail" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "400":
+          description: Malformed request.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Error" }
+        "409":
+          description: rule_exists.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Error" }
+        "422":
+          description: validation_failed; details[].path names the field. An error audit row is written.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/GamValidationError" }
+
+  /api/admin/gamification/rules/{ruleId}:
+    get:
+      tags: [admin]
+      summary: One rule with all its versions
+      security: [{ session: [] }]
+      parameters:
+        - { name: ruleId, in: path, required: true, schema: { type: string, format: uuid } }
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/GamRuleDetail" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404":
+          description: rule_not_found.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Error" }
+    delete:
+      tags: [admin]
+      summary: Soft-delete a rule
+      description: >
+        Sets deleted_at only. Versions and earned awards are untouched.
+      security: [{ session: [] }]
+      parameters:
+        - { name: ruleId, in: path, required: true, schema: { type: string, format: uuid } }
+      responses:
+        "204":
+          description: Deleted.
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404":
+          description: rule_not_found.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Error" }
+
+  /api/admin/gamification/rules/{ruleId}/draft:
+    put:
+      tags: [admin]
+      summary: Replace the rule draft
+      description: >
+        Replaces the open draft body, or inserts a new draft version when there is none. Published versions are immutable. body.id and body.kind must equal the rule key and kind.
+      security: [{ session: [] }]
+      parameters:
+        - { name: ruleId, in: path, required: true, schema: { type: string, format: uuid } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/GamRuleWrite" }
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/GamRuleDetail" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "400":
+          description: Malformed request.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Error" }
+        "404":
+          description: rule_not_found.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Error" }
+        "422":
+          description: validation_failed or rule_identity_mismatch.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/GamValidationError" }
+
+  /api/admin/gamification/rules/{ruleId}/publish:
+    post:
+      tags: [admin]
+      summary: Publish the open draft
+      description: >
+        The previous published version becomes retired. The draft body is validated again.
+      security: [{ session: [] }]
+      parameters:
+        - { name: ruleId, in: path, required: true, schema: { type: string, format: uuid } }
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/GamRuleDetail" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404":
+          description: rule_not_found.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Error" }
+        "409":
+          description: no_draft.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Error" }
+        "422":
+          description: validation_failed; details[].path names the field. An error audit row is written.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/GamValidationError" }
+
+  /api/admin/gamification/rules/{ruleId}/rollback:
+    post:
+      tags: [admin]
+      summary: Roll back by publishing an old body as a new version
+      description: >
+        Copies the body of a published or retired version into a new highest-numbered published version.
+      security: [{ session: [] }]
+      parameters:
+        - { name: ruleId, in: path, required: true, schema: { type: string, format: uuid } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/GamRuleRollback" }
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/GamRuleDetail" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "400":
+          description: Malformed request.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Error" }
+        "404":
+          description: rule_not_found.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Error" }
+        "422":
+          description: validation_failed; details[].path names the field. An error audit row is written.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/GamValidationError" }
 
   /api/admin/reminder-templates/check:
     post:

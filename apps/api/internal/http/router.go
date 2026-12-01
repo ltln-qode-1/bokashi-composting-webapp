@@ -17,6 +17,7 @@ import (
 	"github.com/ltln/bokashi-composting-webapp/apps/api/internal/auth"
 	"github.com/ltln/bokashi-composting-webapp/apps/api/internal/consent"
 	"github.com/ltln/bokashi-composting-webapp/apps/api/internal/events"
+	"github.com/ltln/bokashi-composting-webapp/apps/api/internal/gamification"
 	"github.com/ltln/bokashi-composting-webapp/apps/api/internal/ingest"
 	"github.com/ltln/bokashi-composting-webapp/apps/api/internal/learner"
 	"github.com/ltln/bokashi-composting-webapp/apps/api/internal/reminders"
@@ -51,6 +52,7 @@ func NewRouter(d *app.Deps) http.Handler {
 		consent.Register(api, d)
 		reminders.Register(api, d)
 		reminders.RegisterRules(api, d)
+		gamification.RegisterAdmin(api, d)
 	})
 
 	r.NotFound(func(w http.ResponseWriter, _ *http.Request) {

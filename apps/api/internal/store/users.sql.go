@@ -59,7 +59,7 @@ func (q *Queries) GetUserByID(ctx context.Context, id uuid.UUID) (User, error) {
 const listAdminUsers = `-- name: ListAdminUsers :many
 SELECT u.id, u.name, u.email, u.avatar_url, u.is_admin, u.status,
        u.created_at, u.last_login_at,
-       (SELECT count(*) FROM user_progress p WHERE p.user_id = u.id)::bigint AS completed_items
+       (SELECT count(*) FROM user_progress p WHERE p.user_id = u.id AND p.completed_at IS NOT NULL)::bigint AS completed_items
 FROM users u
 WHERE ($1::text IS NULL
        OR strpos(lower(u.email), lower($1::text)) > 0

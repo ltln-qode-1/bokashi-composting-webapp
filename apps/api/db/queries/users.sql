@@ -6,7 +6,7 @@
 -- so "_" and "%" are not wildcards). status NULL = all.
 SELECT u.id, u.name, u.email, u.avatar_url, u.is_admin, u.status,
        u.created_at, u.last_login_at,
-       (SELECT count(*) FROM user_progress p WHERE p.user_id = u.id)::bigint AS completed_items
+       (SELECT count(*) FROM user_progress p WHERE p.user_id = u.id AND p.completed_at IS NOT NULL)::bigint AS completed_items
 FROM users u
 WHERE (sqlc.narg('q')::text IS NULL
        OR strpos(lower(u.email), lower(sqlc.narg('q')::text)) > 0

@@ -77,21 +77,21 @@ type User struct {
 }
 
 type UserBadge struct {
-	UserID    uuid.UUID          `json:"user_id"`
-	BadgeKey  string             `json:"badge_key"`
-	AwardedAt pgtype.Timestamptz `json:"awarded_at"`
+	UserID   uuid.NullUUID      `json:"user_id"`
+	Badge    string             `json:"badge"`
+	EarnedAt pgtype.Timestamptz `json:"earned_at"`
 }
 
 type UserCheckin struct {
-	UserID      uuid.UUID          `json:"user_id"`
-	CheckinDate pgtype.Date        `json:"checkin_date"`
-	CreatedAt   pgtype.Timestamptz `json:"created_at"`
+	UserID uuid.NullUUID `json:"user_id"`
+	Day    pgtype.Date   `json:"day"`
 }
 
 type UserProgress struct {
-	UserID      uuid.UUID          `json:"user_id"`
-	ItemKey     string             `json:"item_key"`
-	CompletedAt pgtype.Timestamptz `json:"completed_at"`
+	UserID       uuid.NullUUID      `json:"user_id"`
+	Item         string             `json:"item"`
+	SubstepsDone int32              `json:"substeps_done"`
+	CompletedAt  pgtype.Timestamptz `json:"completed_at"`
 }
 
 type WebAccessLog struct {

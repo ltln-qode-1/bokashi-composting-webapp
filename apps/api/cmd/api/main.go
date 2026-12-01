@@ -28,6 +28,7 @@ import (
 	"github.com/pressly/goose/v3"
 
 	"github.com/ltln/bokashi-composting-webapp/apps/api/db"
+	"github.com/ltln/bokashi-composting-webapp/apps/api/internal/audit"
 	"github.com/ltln/bokashi-composting-webapp/apps/api/internal/app"
 	"github.com/ltln/bokashi-composting-webapp/apps/api/internal/config"
 	"github.com/ltln/bokashi-composting-webapp/apps/api/internal/consentjobs"
@@ -100,6 +101,7 @@ func serve(ctx context.Context, cfg config.Config, log *slog.Logger) error {
 			Pool: pool, Log: log, Interval: cfg.PartitionInterval,
 			Ahead: cfg.PartitionAheadMonths, RetentionMonths: cfg.EventRetentionMonths,
 		}).Run(ctx)
+		go (&audit.PartitionJob{Pool: pool, Log: log}).Run(ctx)
 		go (&funnelrollup.Job{
 			Pool: pool, Log: log, Definitions: funnelrollup.DefaultDefinitions(),
 			Hour: cfg.FunnelRollupHour, Minute: cfg.FunnelRollupMinute,

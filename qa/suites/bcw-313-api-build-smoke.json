@@ -1,0 +1,63 @@
+{
+  "_about": "Epic BCW-313 only adds a go build and go vet step to the landing gate and has no user-visible surface; this API-level smoke suite checks that the API it compiles still boots and serves an authenticated progress write.",
+  "schema_version": "1.1.0",
+  "run_id": "bcw-313-api-build-smoke",
+  "config": {
+    "base_url": "http://localhost:3000",
+    "parallelism": 1,
+    "video": "fail",
+    "default_timeout_ms": 15000
+  },
+  "namespace": {
+    "run_id": "bcw-313-api-build-smoke",
+    "email": "qa+bcw-313-api-build-smoke@example.com",
+    "tag": "QA RUN bcw-313-api-build-smoke"
+  },
+  "scenarios": [
+    {
+      "name": "The compiled API serves an authenticated progress write",
+      "tags": [
+        "build",
+        "api",
+        "happy-path"
+      ],
+      "session": true,
+      "steps": [
+        {
+          "kind": "action",
+          "op": "api",
+          "intent": "signed-in user records one sub-step of setup_1",
+          "method": "PUT",
+          "api_path": "/api/me/progress/setup_1",
+          "body": {
+            "substepsDone": 1
+          },
+          "capture": {
+            "stored_item": "$.item",
+            "stored_done": "$.substepsDone"
+          }
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "the server echoes the item",
+          "expected": {
+            "kind": "capture_equals",
+            "capture_name": "stored_item",
+            "value": "setup_1"
+          }
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "the server stored one sub-step",
+          "expected": {
+            "kind": "capture_equals",
+            "capture_name": "stored_done",
+            "value": "1"
+          }
+        }
+      ]
+    }
+  ]
+}

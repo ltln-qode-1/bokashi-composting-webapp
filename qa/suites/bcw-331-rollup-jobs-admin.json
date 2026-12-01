@@ -1,0 +1,94 @@
+{
+  "_about": "Epic BCW-28 analytics-segments jobs: a signed-in admin reads GET /api/health/rollups and sees the same jobs the anonymous view lists, with a documented status for each. Which jobs exist and their states depend on the live database, so only shape is asserted. The anonymous and plain-user views are covered by bcw-330-rollup-health-api.",
+  "schema_version": "1.1.0",
+  "run_id": "bcw-331-rollup-jobs-admin",
+  "config": {
+    "base_url": "http://localhost:3000",
+    "parallelism": 1,
+    "video": "fail",
+    "default_timeout_ms": 15000
+  },
+  "namespace": {
+    "run_id": "bcw-331-rollup-jobs-admin",
+    "email": "qa+bcw-331-rollup-jobs-admin@example.com",
+    "tag": "QA RUN bcw-331-rollup-jobs-admin"
+  },
+  "scenarios": [
+    {
+      "name": "Admin reads the rollup jobs and each has a name and a documented status",
+      "tags": [
+        "rollup-health",
+        "analytics",
+        "admin",
+        "api",
+        "happy-path"
+      ],
+      "session": true,
+      "setup": [
+        {
+          "kind": "action",
+          "op": "shell",
+          "intent": "make the QA user an admin",
+          "script": "seed_users.sh",
+          "args": [
+            "{{run_id}}"
+          ]
+        }
+      ],
+      "steps": [
+        {
+          "kind": "action",
+          "op": "api",
+          "intent": "read the rollup health as the admin",
+          "method": "GET",
+          "api_path": "/api/health/rollups",
+          "status": 200,
+          "capture": {
+            "overall": "$.status",
+            "jobs": "$.jobs"
+          }
+        },
+        {
+          "kind": "action",
+          "op": "transform",
+          "intent": "check the overall status is a documented value",
+          "from_capture": "overall",
+          "expr": "IN(\"healthy\",\"stale\",\"failing\")",
+          "capture": {
+            "overall_ok": "$"
+          }
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "the overall status is healthy, stale or failing",
+          "expected": {
+            "kind": "capture_equals",
+            "capture_name": "overall_ok",
+            "value": "true"
+          }
+        },
+        {
+          "kind": "action",
+          "op": "transform",
+          "intent": "check every job carries a name and a documented status",
+          "from_capture": "jobs",
+          "expr": "[.[] | (.job | type == \"string\" and length > 0) and (.status | IN(\"healthy\",\"stale\",\"failing\"))] | all",
+          "capture": {
+            "jobs_ok": "$"
+          }
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "every job has a name and a documented status for the admin",
+          "expected": {
+            "kind": "capture_equals",
+            "capture_name": "jobs_ok",
+            "value": "true"
+          }
+        }
+      ]
+    }
+  ]
+}

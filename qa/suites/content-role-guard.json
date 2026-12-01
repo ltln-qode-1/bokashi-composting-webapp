@@ -37,12 +37,38 @@
         },
         {
           "kind": "action",
+          "op": "api",
+          "intent": "admin reads the seeded tutorial's versions",
+          "method": "GET",
+          "api_path": "/api/admin/tutorials/{{secret:QA_SEED_DRAFT_TUTORIAL_ID}}/versions",
+          "headers": {
+            "Origin": "{{secret:QA_BASE_URL}}"
+          },
+          "capture": {
+            "versions": "$.versions"
+          }
+        },
+        {
+          "kind": "action",
+          "op": "transform",
+          "intent": "take the seeded tutorial id from its first version",
+          "from_capture": "versions",
+          "expr": ".[0].tutorialId",
+          "capture": {
+            "seeded_id": "$"
+          }
+        },
+        {
+          "kind": "action",
           "op": "transform",
           "intent": "count the seeded tutorial in the list",
           "from_capture": "tutorials",
-          "expr": "[.[] | select(.tutorialId == \"{{secret:QA_SEED_DRAFT_TUTORIAL_ID}}\")] | length",
+          "expr": "[.[] | select(.tutorialId == $sid)] | length",
           "capture": {
             "seeded": "$"
+          },
+          "vars": {
+            "sid": "seeded_id"
           }
         },
         {

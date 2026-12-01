@@ -33,6 +33,7 @@ import (
 	"github.com/ltln/bokashi-composting-webapp/apps/api/internal/config"
 	"github.com/ltln/bokashi-composting-webapp/apps/api/internal/consentjobs"
 	"github.com/ltln/bokashi-composting-webapp/apps/api/internal/contentbundle"
+	"github.com/ltln/bokashi-composting-webapp/apps/api/internal/contentjobs"
 	apihttp "github.com/ltln/bokashi-composting-webapp/apps/api/internal/http"
 	"github.com/ltln/bokashi-composting-webapp/apps/api/internal/ruleworker"
 	"github.com/ltln/bokashi-composting-webapp/apps/api/internal/rolluphealth"
@@ -120,10 +121,19 @@ func serve(ctx context.Context, cfg config.Config, log *slog.Logger) error {
 		}
 		go deps.RollupHealth.Run(ctx)
 		go (&ruleworker.Worker{Pool: pool, Log: log}).Run(ctx)
-		go (&contentbundle.Worker{
+		bundleWorker := &contentbundle.Worker{
 			Queue: contentbundle.PgQueue{DB: pool}, Source: contentbundle.PgSource{DB: pool},
 			Store: contentbundle.PgStore{DB: pool}, Log: log,
+		}
+		go (&contentjobs.Runner{
+			Pool: pool, Log: log,
+			Publishers: map[string]contentjobs.Publisher{
+				"tutorial": tutorials.PgStore{DB: pool},
+				"faq":      faqs.PgStore{DB: pool},
+			},
+			Bundler: contentjobs.BundleRebuild{Worker: bundleWorker},
 		}).Run(ctx)
+		go (&contentjobs.Watchdog{Pool: pool, Log: log}).Run(ctx)
 	} else {
 		log.Warn("DATABASE_URL not set; serving without a database")
 	}

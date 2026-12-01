@@ -67,7 +67,17 @@
           "method": "GET",
           "api_path": "/api/me/progress",
           "capture": {
-            "overview_first_item": "$.items[?(@.item=='setup_1')].substepsDone"
+            "overview_items": "$.items"
+          }
+        },
+        {
+          "kind": "action",
+          "op": "transform",
+          "intent": "pick the sub-steps reported for setup_1",
+          "from_capture": "overview_items",
+          "expr": "[.[] | select(.item == \"setup_1\") | .substepsDone] | first",
+          "capture": {
+            "overview_first_item": "$"
           }
         },
         {

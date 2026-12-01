@@ -1,12 +1,14 @@
 "use client";
 
 import { useEffect } from "react";
+import { CheckinCard, useSavedChecklist, type ProgressItemId } from "@/components/progress";
 import { AnimationStage, PlayerControls, useAnimationPlayer } from "@/components/player";
 import { Pill } from "@/components/ui";
 import { getSetupMedia } from "@/content/media";
 import { getPlayerCopy, getSetupPageCopy, getSetupStep, getSetupSteps } from "@/content/setupSteps";
 import type { SetupStep, SetupStepNumber } from "@/content/types";
 import { useLocale, type Locale } from "@/lib/i18n";
+import { EventType } from "@bokashi/contracts/events";
 import { track } from "@/lib/tracking";
 import { useVoiceMuted } from "@/lib/voice";
 import { DeskStepList } from "./DeskStepList";
@@ -40,6 +42,14 @@ function SetupStepPlayer({ stepNumber, locale }: { stepNumber: SetupStepNumber; 
   const player = useAnimationPlayer(durationsMs);
   const total = localizedSteps.length;
   const effectiveMuted = !media.hasAudio || voiceMuted;
+  const checklist = useSavedChecklist({
+    item: `setup_${stepNumber}` as ProgressItemId,
+    total: localizedStep.substeps.length,
+    active: player.active,
+    ended: player.ended,
+    completeEvent: EventType.StepComplete,
+    target: localizedStep.featureTarget,
+  });
 
   return (
     <main className="flex flex-col pt-1 lg:flex-row lg:flex-wrap lg:items-start lg:gap-6 lg:px-8 lg:pb-10 lg:pt-6">
@@ -87,7 +97,8 @@ function SetupStepPlayer({ stepNumber, locale }: { stepNumber: SetupStepNumber; 
       />
 
       <StepSwitcher steps={localizedSteps} current={localizedStep.number} />
-      <SetupChecklist step={localizedStep} active={player.active} />
+      <SetupChecklist step={localizedStep} active={checklist.done} onTick={checklist.tick} />
+      <CheckinCard />
       <DeskStepList steps={localizedSteps} step={localizedStep} active={player.active} />
     </main>
   );

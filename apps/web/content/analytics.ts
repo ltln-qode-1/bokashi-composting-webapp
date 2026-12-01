@@ -54,9 +54,9 @@ export const analytics = {
     segmentNames: {
       new: "Mới",
       activated: "Đã kích hoạt",
-      resurrected: "Quay lại",
+      engaged: "Đang tham gia",
+      power: "Rất tích cực",
       at_risk: "Có nguy cơ rời bỏ",
-      current: "Đang hoạt động",
       dormant: "Ngủ đông",
       churned: "Đã rời bỏ",
     } as Record<string, string>,

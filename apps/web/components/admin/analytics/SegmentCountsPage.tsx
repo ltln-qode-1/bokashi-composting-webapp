@@ -7,7 +7,7 @@ import { FreshnessNotice } from "./FreshnessNotice";
 import { useSegments } from "./useAnalytics";
 
 const c = analytics.segments;
-const SEGMENT_ORDER = ["new", "activated", "resurrected", "at_risk", "current", "dormant", "churned"];
+const SEGMENT_ORDER = ["new", "activated", "engaged", "power", "at_risk", "dormant", "churned"];
 const DAY_BASIS_ORDER = ["account_tz", "utc_fallback"];
 
 interface Row {

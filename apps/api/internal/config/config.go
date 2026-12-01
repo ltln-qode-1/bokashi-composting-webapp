@@ -41,6 +41,11 @@ type Config struct {
 	// after its range ends; legal may change it.
 	EventRetentionMonths int // EVENT_RETENTION_MONTHS, default 13
 
+	// SegmentDailyHour and SegmentDailyMinute are the UTC time of day the
+	// segment-daily job runs; it must start after the funnel rollup.
+	SegmentDailyHour   int // SEGMENT_DAILY_AT (HH:MM, UTC), default 03:30
+	SegmentDailyMinute int
+
 	// BundlePollFloor is the minimum gap between two bundle fetches per client.
 	BundlePollFloor time.Duration // BUNDLE_POLL_FLOOR, default 1h
 }
@@ -69,6 +74,14 @@ func Load() (Config, error) {
 	}
 	c.PartitionAheadMonths = getenvInt("EVENT_STORE_PARTITION_AHEAD_MONTHS", 2, 1)
 	c.EventRetentionMonths = getenvInt("EVENT_RETENTION_MONTHS", 13, 1)
+	c.SegmentDailyHour, c.SegmentDailyMinute = 3, 30
+	if v := getenv("SEGMENT_DAILY_AT", ""); v != "" {
+		t, err := time.Parse("15:04", v)
+		if err != nil {
+			return Config{}, fmt.Errorf("SEGMENT_DAILY_AT: want HH:MM, got %q", v)
+		}
+		c.SegmentDailyHour, c.SegmentDailyMinute = t.Hour(), t.Minute()
+	}
 	if err := c.LogLevel.UnmarshalText([]byte(getenv("LOG_LEVEL", "info"))); err != nil {
 		return Config{}, fmt.Errorf("LOG_LEVEL: %w", err)
 	}

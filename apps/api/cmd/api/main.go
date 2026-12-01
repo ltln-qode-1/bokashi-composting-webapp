@@ -34,6 +34,7 @@ import (
 	"github.com/ltln/bokashi-composting-webapp/apps/api/internal/ruleworker"
 	"github.com/ltln/bokashi-composting-webapp/apps/api/internal/store"
 	"github.com/ltln/bokashi-composting-webapp/apps/api/internal/partitions"
+	"github.com/ltln/bokashi-composting-webapp/apps/api/internal/segmentdaily"
 	"github.com/ltln/bokashi-composting-webapp/apps/api/internal/streakclose"
 )
 
@@ -79,7 +80,10 @@ func serve(ctx context.Context, cfg config.Config, log *slog.Logger) error {
 		defer pool.Close()
 		deps.DB = pool
 		deps.Queries = store.New(pool)
-		worker := &consentjobs.Worker{Pool: pool, Queries: deps.Queries, Log: log}
+		worker := &consentjobs.Worker{
+			Pool: pool, Queries: deps.Queries, Log: log,
+			Cleaner: segmentdaily.Cleaner{DB: pool, Gate: deps.Queries},
+		}
 		go worker.Run(ctx)
 		loc, err := time.LoadLocation(cfg.SchedulerTZ)
 		if err != nil {
@@ -90,6 +94,9 @@ func serve(ctx context.Context, cfg config.Config, log *slog.Logger) error {
 		go (&partitions.Job{
 			Pool: pool, Log: log, Interval: cfg.PartitionInterval,
 			Ahead: cfg.PartitionAheadMonths, RetentionMonths: cfg.EventRetentionMonths,
+		}).Run(ctx)
+		go (&segmentdaily.Job{
+			Pool: pool, Log: log, Hour: cfg.SegmentDailyHour, Minute: cfg.SegmentDailyMinute,
 		}).Run(ctx)
 		go (&ruleworker.Worker{Pool: pool, Log: log}).Run(ctx)
 	} else {

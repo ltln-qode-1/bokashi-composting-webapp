@@ -160,7 +160,24 @@ func (s *service) sameOrigin(r *http.Request) bool {
 		src = r.Header.Get("Referer")
 	}
 	got := normalizeOrigin(src)
-	return got != "" && s.appOrigin != "" && got == s.appOrigin
+	if got == "" {
+		return false
+	}
+	if s.appOrigin != "" && got == s.appOrigin {
+		return true
+	}
+	// The web proxy sets X-Forwarded-Host/Proto from the browser's own request,
+	// and a cross-site page cannot set them, so an Origin equal to the origin
+	// the request was served on is same-origin whatever APP_ORIGIN says.
+	host := r.Header.Get("X-Forwarded-Host")
+	if host == "" {
+		return false
+	}
+	proto := r.Header.Get("X-Forwarded-Proto")
+	if proto == "" {
+		proto = "http"
+	}
+	return got == normalizeOrigin(proto+"://"+host)
 }
 
 // normalizeOrigin returns lower-cased scheme://host[:port] of raw, or "".

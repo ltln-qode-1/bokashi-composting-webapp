@@ -3,7 +3,7 @@
 // POST /api/me/checkin).
 //
 // It codes against the user_progress, user_checkins and user_badges tables and
-// users.is_disabled; the migration that creates them is owned by the user
+// users.status; the migration that creates them is owned by the user
 // management work, not by this package.
 package progress
 
@@ -48,6 +48,9 @@ var (
 	faqItems   = []string{"faq_1", "faq_2", "faq_3", "faq_4", "faq_5"}
 )
 
+// nu wraps a user id for the nullable user_id columns.
+func nu(id uuid.UUID) uuid.NullUUID { return uuid.NullUUID{UUID: id, Valid: true} }
+
 // location is the check-in day boundary. Vietnam has no DST, so the fixed
 // offset is an exact fallback when tzdata is missing.
 var location = func() *time.Location {
@@ -60,12 +63,12 @@ var location = func() *time.Location {
 // Querier is the slice of *store.Queries the handlers use.
 type Querier interface {
 	IsUserDisabled(ctx context.Context, id uuid.UUID) (bool, error)
-	ListProgress(ctx context.Context, userID uuid.UUID) ([]store.ListProgressRow, error)
+	ListProgress(ctx context.Context, userID uuid.NullUUID) ([]store.ListProgressRow, error)
 	UpsertProgress(ctx context.Context, arg store.UpsertProgressParams) (store.UpsertProgressRow, error)
 	InsertCheckin(ctx context.Context, arg store.InsertCheckinParams) (int64, error)
-	ListCheckinDays(ctx context.Context, userID uuid.UUID) ([]pgtype.Date, error)
+	ListCheckinDays(ctx context.Context, userID uuid.NullUUID) ([]pgtype.Date, error)
 	InsertBadge(ctx context.Context, arg store.InsertBadgeParams) (int64, error)
-	ListBadges(ctx context.Context, userID uuid.UUID) ([]store.ListBadgesRow, error)
+	ListBadges(ctx context.Context, userID uuid.NullUUID) ([]store.ListBadgesRow, error)
 }
 
 // Handler serves the /api/me progress routes.
@@ -170,7 +173,7 @@ func (h *Handler) put(w http.ResponseWriter, r *http.Request) {
 	}
 
 	row, err := h.Store.UpsertProgress(r.Context(), store.UpsertProgressParams{
-		UserID: u.ID, Item: item, SubstepsDone: n, Completed: n >= total,
+		UserID: nu(u.ID), Item: item, SubstepsDone: n, Completed: n >= total,
 	})
 	if err != nil {
 		h.fail(w, r, err)
@@ -197,12 +200,12 @@ func (h *Handler) checkin(w http.ResponseWriter, r *http.Request) {
 	ctx := r.Context()
 	today := dayOf(h.now())
 	if _, err := h.Store.InsertCheckin(ctx, store.InsertCheckinParams{
-		UserID: u.ID, Day: pgtype.Date{Time: today, Valid: true},
+		UserID: nu(u.ID), Day: pgtype.Date{Time: today, Valid: true},
 	}); err != nil {
 		h.fail(w, r, err)
 		return
 	}
-	days, err := h.Store.ListCheckinDays(ctx, u.ID)
+	days, err := h.Store.ListCheckinDays(ctx, nu(u.ID))
 	if err != nil {
 		h.fail(w, r, err)
 		return
@@ -242,7 +245,7 @@ func (h *Handler) writable(w http.ResponseWriter, r *http.Request, id uuid.UUID)
 }
 
 func (h *Handler) awardProgressBadges(ctx context.Context, id uuid.UUID) error {
-	rows, err := h.Store.ListProgress(ctx, id)
+	rows, err := h.Store.ListProgress(ctx, nu(id))
 	if err != nil {
 		return err
 	}
@@ -273,20 +276,20 @@ func allDone(done map[string]bool, items []string) bool {
 }
 
 func (h *Handler) award(ctx context.Context, id uuid.UUID, badge string) error {
-	_, err := h.Store.InsertBadge(ctx, store.InsertBadgeParams{UserID: id, Badge: badge})
+	_, err := h.Store.InsertBadge(ctx, store.InsertBadgeParams{UserID: nu(id), Badge: badge})
 	return err
 }
 
 func (h *Handler) overview(ctx context.Context, id uuid.UUID) (Overview, error) {
-	rows, err := h.Store.ListProgress(ctx, id)
+	rows, err := h.Store.ListProgress(ctx, nu(id))
 	if err != nil {
 		return Overview{}, err
 	}
-	days, err := h.Store.ListCheckinDays(ctx, id)
+	days, err := h.Store.ListCheckinDays(ctx, nu(id))
 	if err != nil {
 		return Overview{}, err
 	}
-	badges, err := h.Store.ListBadges(ctx, id)
+	badges, err := h.Store.ListBadges(ctx, nu(id))
 	if err != nil {
 		return Overview{}, err
 	}

@@ -19,7 +19,7 @@ ON CONFLICT (user_id, badge) DO NOTHING
 `
 
 type InsertBadgeParams struct {
-	UserID uuid.UUID `json:"user_id"`
+	UserID uuid.NullUUID `json:"user_id"`
 	Badge  string    `json:"badge"`
 }
 
@@ -39,7 +39,7 @@ ON CONFLICT (user_id, day) DO NOTHING
 `
 
 type InsertCheckinParams struct {
-	UserID uuid.UUID   `json:"user_id"`
+	UserID uuid.NullUUID `json:"user_id"`
 	Day    pgtype.Date `json:"day"`
 }
 
@@ -53,15 +53,15 @@ func (q *Queries) InsertCheckin(ctx context.Context, arg InsertCheckinParams) (i
 }
 
 const isUserDisabled = `-- name: IsUserDisabled :one
-SELECT is_disabled FROM users WHERE id = $1
+SELECT (status = 'disabled')::bool AS disabled FROM users WHERE id = $1
 `
 
 // Disabled users keep read access but cannot write progress or check in.
 func (q *Queries) IsUserDisabled(ctx context.Context, id uuid.UUID) (bool, error) {
 	row := q.db.QueryRow(ctx, isUserDisabled, id)
-	var is_disabled bool
-	err := row.Scan(&is_disabled)
-	return is_disabled, err
+	var disabled bool
+	err := row.Scan(&disabled)
+	return disabled, err
 }
 
 const listBadges = `-- name: ListBadges :many
@@ -75,7 +75,7 @@ type ListBadgesRow struct {
 	EarnedAt pgtype.Timestamptz `json:"earned_at"`
 }
 
-func (q *Queries) ListBadges(ctx context.Context, userID uuid.UUID) ([]ListBadgesRow, error) {
+func (q *Queries) ListBadges(ctx context.Context, userID uuid.NullUUID) ([]ListBadgesRow, error) {
 	rows, err := q.db.Query(ctx, listBadges, userID)
 	if err != nil {
 		return nil, err
@@ -101,7 +101,7 @@ WHERE user_id = $1
 ORDER BY day DESC
 `
 
-func (q *Queries) ListCheckinDays(ctx context.Context, userID uuid.UUID) ([]pgtype.Date, error) {
+func (q *Queries) ListCheckinDays(ctx context.Context, userID uuid.NullUUID) ([]pgtype.Date, error) {
 	rows, err := q.db.Query(ctx, listCheckinDays, userID)
 	if err != nil {
 		return nil, err
@@ -134,7 +134,7 @@ type ListProgressRow struct {
 	CompletedAt  pgtype.Timestamptz `json:"completed_at"`
 }
 
-func (q *Queries) ListProgress(ctx context.Context, userID uuid.UUID) ([]ListProgressRow, error) {
+func (q *Queries) ListProgress(ctx context.Context, userID uuid.NullUUID) ([]ListProgressRow, error) {
 	rows, err := q.db.Query(ctx, listProgress, userID)
 	if err != nil {
 		return nil, err
@@ -159,13 +159,12 @@ INSERT INTO user_progress (user_id, item, substeps_done, completed_at)
 VALUES ($1, $2, $3, CASE WHEN $4::bool THEN now() END)
 ON CONFLICT (user_id, item) DO UPDATE
 SET substeps_done = GREATEST(user_progress.substeps_done, EXCLUDED.substeps_done),
-    completed_at  = COALESCE(user_progress.completed_at, EXCLUDED.completed_at),
-    updated_at    = now()
+    completed_at  = COALESCE(user_progress.completed_at, EXCLUDED.completed_at)
 RETURNING item, substeps_done, completed_at
 `
 
 type UpsertProgressParams struct {
-	UserID       uuid.UUID `json:"user_id"`
+	UserID       uuid.NullUUID `json:"user_id"`
 	Item         string    `json:"item"`
 	SubstepsDone int32     `json:"substeps_done"`
 	Completed    bool      `json:"completed"`

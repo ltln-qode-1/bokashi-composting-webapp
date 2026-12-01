@@ -39,7 +39,7 @@ func (f *fakeStore) IsUserDisabled(context.Context, uuid.UUID) (bool, error) {
 	return f.disabled, nil
 }
 
-func (f *fakeStore) ListProgress(context.Context, uuid.UUID) ([]store.ListProgressRow, error) {
+func (f *fakeStore) ListProgress(context.Context, uuid.NullUUID) ([]store.ListProgressRow, error) {
 	out := []store.ListProgressRow{}
 	for _, r := range f.progress {
 		out = append(out, store.ListProgressRow(r))
@@ -71,7 +71,7 @@ func (f *fakeStore) InsertCheckin(_ context.Context, a store.InsertCheckinParams
 	return 1, nil
 }
 
-func (f *fakeStore) ListCheckinDays(context.Context, uuid.UUID) ([]pgtype.Date, error) {
+func (f *fakeStore) ListCheckinDays(context.Context, uuid.NullUUID) ([]pgtype.Date, error) {
 	out := []pgtype.Date{}
 	for d := range f.days {
 		out = append(out, pgtype.Date{Time: d, Valid: true})
@@ -87,7 +87,7 @@ func (f *fakeStore) InsertBadge(_ context.Context, a store.InsertBadgeParams) (i
 	return 1, nil
 }
 
-func (f *fakeStore) ListBadges(context.Context, uuid.UUID) ([]store.ListBadgesRow, error) {
+func (f *fakeStore) ListBadges(context.Context, uuid.NullUUID) ([]store.ListBadgesRow, error) {
 	out := []store.ListBadgesRow{}
 	for b, t := range f.badges {
 		out = append(out, store.ListBadgesRow{Badge: b, EarnedAt: pgtype.Timestamptz{Time: t, Valid: true}})

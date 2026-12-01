@@ -164,7 +164,7 @@ func publishTx(ctx context.Context, tx pgx.Tx, id string, versionNo int) error {
 	}
 	tag, err := tx.Exec(ctx,
 		`UPDATE tutorial_versions SET status = 'published', published_at = now()
-		 WHERE tutorial_id = $1 AND version_no = $2 AND status IN ('draft', 'scheduled', 'archived')`, id, versionNo)
+		 WHERE tutorial_id = $1 AND version_no = $2 AND status IN ('draft', 'in_review', 'scheduled', 'archived')`, id, versionNo)
 	if err != nil {
 		return err
 	}

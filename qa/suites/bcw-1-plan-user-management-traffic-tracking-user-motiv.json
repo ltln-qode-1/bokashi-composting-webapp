@@ -169,9 +169,9 @@
           "op": "api",
           "intent": "tick a checklist item",
           "method": "PUT",
-          "api_path": "/api/me/progress/cans",
+          "api_path": "/api/me/progress/setup_1",
           "body": {
-            "done": true
+            "substepsDone": 1
           },
           "headers": {
             "Origin": "{{secret:QA_BASE_URL}}"
@@ -229,7 +229,7 @@
           "method": "POST",
           "api_path": "/api/me/checkin",
           "capture": {
-            "streak_first": "$.streak"
+            "streak_first": "$.streak.current"
           },
           "headers": {
             "Origin": "{{secret:QA_BASE_URL}}"
@@ -242,7 +242,7 @@
           "method": "POST",
           "api_path": "/api/me/checkin",
           "capture": {
-            "streak_second": "$.streak"
+            "streak_second": "$.streak.current"
           },
           "headers": {
             "Origin": "{{secret:QA_BASE_URL}}"

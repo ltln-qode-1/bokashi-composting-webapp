@@ -2,6 +2,9 @@ package tutorials
 
 import (
 	"context"
+	"crypto/sha256"
+	"encoding/hex"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"strings"
@@ -114,4 +117,50 @@ func PrerequisiteCycle(id string, prereqs []string, live map[string][]string) []
 		return nil
 	}
 	return walk(id, []string{id})
+}
+
+// HashContent is the sha256 (hex) of a version's normalized content as JSON.
+// Approvals are bound to it, so any edit that changes the content changes it.
+func HashContent(c Content) string {
+	raw, _ := json.Marshal(c)
+	sum := sha256.Sum256(raw)
+	return hex.EncodeToString(sum[:])
+}
+
+// ContentHashTx returns the hash of the stored content of a version.
+func ContentHashTx(ctx context.Context, tx pgx.Tx, id string, versionNo int) (string, error) {
+	v, err := scanVersion(tx.QueryRow(ctx,
+		`SELECT `+versionCols+` FROM tutorial_versions WHERE tutorial_id = $1 AND version_no = $2`, id, versionNo))
+	if err != nil {
+		return "", err
+	}
+	return HashContent(v.Content), nil
+}
+
+// UpdateContentTx replaces the content of a version in place inside tx from a
+// JSON body. Failures to parse or validate wrap ErrInvalid. The caller owns the
+// status and hash bookkeeping.
+func UpdateContentTx(ctx context.Context, tx pgx.Tx, id string, versionNo int, raw []byte) error {
+	var c Content
+	if err := json.Unmarshal(raw, &c); err != nil {
+		return fmt.Errorf("%w: body is not valid content", ErrInvalid)
+	}
+	c, err := NormalizeFor(id, c)
+	if err != nil {
+		return err
+	}
+	steps, err := json.Marshal(c.Steps)
+	if err != nil {
+		return err
+	}
+	tag, err := tx.Exec(ctx,
+		`UPDATE tutorial_versions SET title = $3, steps = $4, tag_ids = $5, prerequisite_tutorial_ids = $6
+		 WHERE tutorial_id = $1 AND version_no = $2`, id, versionNo, c.Title, steps, c.TagIDs, c.PrerequisiteTutorialIDs)
+	if err != nil {
+		return err
+	}
+	if tag.RowsAffected() == 0 {
+		return ErrNotFound
+	}
+	return nil
 }

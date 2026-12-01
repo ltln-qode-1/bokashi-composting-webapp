@@ -46,11 +46,21 @@
           "api_path": "/api/admin/reminder-templates/check",
           "capture": {
             "is_valid": "$.valid",
-            "violation_count": "$.violations.length"
+            "violation_count_list": "$.violations"
           },
           "body_capture": "good_payload",
           "headers": {
             "Origin": "{{secret:QA_BASE_URL}}"
+          }
+        },
+        {
+          "kind": "action",
+          "op": "transform",
+          "intent": "count the violations",
+          "from_capture": "violation_count_list",
+          "expr": "length",
+          "capture": {
+            "violation_count": "$"
           }
         },
         {

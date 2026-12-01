@@ -1,0 +1,382 @@
+{
+  "schema_version": "1.1.0",
+  "run_id": "bcw-18-content-core",
+  "config": {
+    "base_url": "http://localhost:3000",
+    "parallelism": 1,
+    "video": "off",
+    "default_timeout_ms": 15000
+  },
+  "namespace": {
+    "run_id": "bcw-18-content-core",
+    "email": "qa+bcw-18-content-core@example.com",
+    "tag": "QA RUN bcw-18-content-core"
+  },
+  "scenarios": [
+    {
+      "name": "An admin drafts a tutorial, edits it into a new version, and learners do not see the draft",
+      "tags": [
+        "content-cms",
+        "tutorials",
+        "happy-path"
+      ],
+      "session": true,
+      "steps": [
+        {
+          "kind": "action",
+          "op": "api",
+          "intent": "admin creates a draft tutorial",
+          "method": "POST",
+          "api_path": "/api/admin/tutorials",
+          "body": {
+            "title": "QA RUN {{run_id}} tutorial",
+            "steps": [
+              {
+                "stepId": "stp_1",
+                "body": "QA step one",
+                "retired": false
+              }
+            ],
+            "tagIds": [],
+            "prerequisiteTutorialIds": []
+          },
+          "headers": {
+            "Origin": "{{secret:QA_BASE_URL}}"
+          },
+          "capture": {
+            "tut_id": "$.tutorialId",
+            "v1": "$.versionNo",
+            "st1": "$.status",
+            "t1": "$.title"
+          }
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "the new tutorial is version 1",
+          "expected": {
+            "kind": "capture_equals",
+            "capture_name": "v1",
+            "value": "1"
+          }
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "the new tutorial is a draft",
+          "expected": {
+            "kind": "capture_equals",
+            "capture_name": "st1",
+            "value": "draft"
+          }
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "the title was stored",
+          "expected": {
+            "kind": "capture_equals",
+            "capture_name": "t1",
+            "value": "QA RUN {{run_id}} tutorial"
+          }
+        },
+        {
+          "kind": "action",
+          "op": "api",
+          "intent": "read the draft version back",
+          "method": "GET",
+          "api_path": "/api/admin/tutorials/{{tut_id}}/versions/1",
+          "capture": {
+            "rb_title": "$.title",
+            "rb_status": "$.status"
+          }
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "the read-back title matches",
+          "expected": {
+            "kind": "capture_equals",
+            "capture_name": "rb_title",
+            "value": "QA RUN {{run_id}} tutorial"
+          }
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "the read-back is a draft",
+          "expected": {
+            "kind": "capture_equals",
+            "capture_name": "rb_status",
+            "value": "draft"
+          }
+        },
+        {
+          "kind": "action",
+          "op": "api",
+          "intent": "admin edits the tutorial, which appends a version",
+          "method": "POST",
+          "api_path": "/api/admin/tutorials/{{tut_id}}/versions",
+          "body": {
+            "title": "QA RUN {{run_id}} tutorial edited",
+            "steps": [
+              {
+                "stepId": "stp_1",
+                "body": "QA step one",
+                "retired": false
+              },
+              {
+                "stepId": "stp_2",
+                "body": "QA step two",
+                "retired": false
+              }
+            ],
+            "tagIds": [],
+            "prerequisiteTutorialIds": []
+          },
+          "headers": {
+            "Origin": "{{secret:QA_BASE_URL}}"
+          },
+          "capture": {
+            "v2": "$.versionNo",
+            "st2": "$.status",
+            "t2": "$.title"
+          }
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "the edit is version 2",
+          "expected": {
+            "kind": "capture_equals",
+            "capture_name": "v2",
+            "value": "2"
+          }
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "the edit is a draft",
+          "expected": {
+            "kind": "capture_equals",
+            "capture_name": "st2",
+            "value": "draft"
+          }
+        },
+        {
+          "kind": "action",
+          "op": "api",
+          "intent": "list the tutorial's versions",
+          "method": "GET",
+          "api_path": "/api/admin/tutorials/{{tut_id}}/versions",
+          "capture": {
+            "versions": "$.versions"
+          }
+        },
+        {
+          "kind": "action",
+          "op": "transform",
+          "intent": "count the versions",
+          "from_capture": "versions",
+          "expr": "length",
+          "capture": {
+            "version_count": "$"
+          }
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "history holds both versions",
+          "expected": {
+            "kind": "capture_equals",
+            "capture_name": "version_count",
+            "value": "2"
+          }
+        },
+        {
+          "kind": "action",
+          "op": "api",
+          "intent": "the learner-facing list",
+          "method": "GET",
+          "api_path": "/api/content/tutorials",
+          "capture": {
+            "items": "$.items"
+          }
+        },
+        {
+          "kind": "action",
+          "op": "transform",
+          "intent": "count our draft in the learner list",
+          "from_capture": "items",
+          "expr": "[.[] | select(.id == \"{{tut_id}}\")] | length",
+          "capture": {
+            "listed": "$"
+          }
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "the draft is not shown to learners",
+          "expected": {
+            "kind": "capture_equals",
+            "capture_name": "listed",
+            "value": "0"
+          }
+        }
+      ]
+    },
+    {
+      "name": "An admin drafts a FAQ, edits it into a new version, and learners do not see the draft",
+      "tags": [
+        "content-cms",
+        "faqs",
+        "happy-path"
+      ],
+      "session": true,
+      "steps": [
+        {
+          "kind": "action",
+          "op": "api",
+          "intent": "admin creates a draft FAQ",
+          "method": "POST",
+          "api_path": "/api/admin/faqs",
+          "body": {
+            "title": "QA RUN {{run_id}} faq",
+            "body": "QA answer one",
+            "tagIds": [],
+            "relatedTutorialIds": []
+          },
+          "headers": {
+            "Origin": "{{secret:QA_BASE_URL}}"
+          },
+          "capture": {
+            "faq_id": "$.faqId",
+            "fv1": "$.versionNo",
+            "fst1": "$.status"
+          }
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "the new FAQ is version 1",
+          "expected": {
+            "kind": "capture_equals",
+            "capture_name": "fv1",
+            "value": "1"
+          }
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "the new FAQ is a draft",
+          "expected": {
+            "kind": "capture_equals",
+            "capture_name": "fst1",
+            "value": "draft"
+          }
+        },
+        {
+          "kind": "action",
+          "op": "api",
+          "intent": "read the FAQ draft back",
+          "method": "GET",
+          "api_path": "/api/admin/faqs/{{faq_id}}/versions/1",
+          "capture": {
+            "rb_ftitle": "$.title",
+            "rb_fbody": "$.body"
+          }
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "the read-back title matches",
+          "expected": {
+            "kind": "capture_equals",
+            "capture_name": "rb_ftitle",
+            "value": "QA RUN {{run_id}} faq"
+          }
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "the read-back body matches",
+          "expected": {
+            "kind": "capture_equals",
+            "capture_name": "rb_fbody",
+            "value": "QA answer one"
+          }
+        },
+        {
+          "kind": "action",
+          "op": "api",
+          "intent": "admin edits the FAQ, which appends a version",
+          "method": "POST",
+          "api_path": "/api/admin/faqs/{{faq_id}}/versions",
+          "body": {
+            "title": "QA RUN {{run_id}} faq",
+            "body": "QA answer two",
+            "tagIds": [],
+            "relatedTutorialIds": []
+          },
+          "headers": {
+            "Origin": "{{secret:QA_BASE_URL}}"
+          },
+          "capture": {
+            "fv2": "$.versionNo",
+            "fbody2": "$.body"
+          }
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "the edit is version 2",
+          "expected": {
+            "kind": "capture_equals",
+            "capture_name": "fv2",
+            "value": "2"
+          }
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "the edit carries the new body",
+          "expected": {
+            "kind": "capture_equals",
+            "capture_name": "fbody2",
+            "value": "QA answer two"
+          }
+        },
+        {
+          "kind": "action",
+          "op": "api",
+          "intent": "the learner-facing FAQ list",
+          "method": "GET",
+          "api_path": "/api/content/faqs",
+          "capture": {
+            "fitems": "$.items"
+          }
+        },
+        {
+          "kind": "action",
+          "op": "transform",
+          "intent": "count our draft in the learner list",
+          "from_capture": "fitems",
+          "expr": "[.[] | select(.id == \"{{faq_id}}\")] | length",
+          "capture": {
+            "flisted": "$"
+          }
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "the draft FAQ is not shown to learners",
+          "expected": {
+            "kind": "capture_equals",
+            "capture_name": "flisted",
+            "value": "0"
+          }
+        }
+      ]
+    }
+  ]
+}

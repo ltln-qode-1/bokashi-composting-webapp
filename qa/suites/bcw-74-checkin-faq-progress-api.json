@@ -151,7 +151,17 @@
           "api_path": "/api/me/progress",
           "status": 200,
           "capture": {
-            "overview_done": "$.items[?(@.item=='faq_1')].substepsDone"
+            "overview_items": "$.items"
+          }
+        },
+        {
+          "kind": "action",
+          "op": "transform",
+          "intent": "pick faq_1 substepsDone from the overview items",
+          "from_capture": "overview_items",
+          "expr": "[.[] | select(.item == \"faq_1\") | .substepsDone] | first | tostring",
+          "capture": {
+            "overview_done": "$"
           }
         },
         {

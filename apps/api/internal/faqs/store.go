@@ -26,11 +26,11 @@ type Store interface {
 // PgStore implements Store on Postgres.
 type PgStore struct{ DB *pgxpool.Pool }
 
-const versionCols = `faq_id, version_no, status, title, body, tag_ids, author_id, publish_at, published_at, created_at`
+const versionCols = `faq_id, version_no, status, title, body, tag_ids, related_tutorial_ids, author_id, publish_at, published_at, created_at`
 
 func scanVersion(row pgx.Row) (Version, error) {
 	var v Version
-	err := row.Scan(&v.FAQID, &v.VersionNo, &v.Status, &v.Title, &v.Body, &v.TagIDs,
+	err := row.Scan(&v.FAQID, &v.VersionNo, &v.Status, &v.Title, &v.Body, &v.TagIDs, &v.RelatedTutorialIDs,
 		&v.AuthorID, &v.PublishAt, &v.PublishedAt, &v.CreatedAt)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return v, ErrNotFound
@@ -51,9 +51,9 @@ func newID() (string, error) {
 
 func insertVersion(ctx context.Context, tx pgx.Tx, id string, no int, authorID string, c Content) (Version, error) {
 	return scanVersion(tx.QueryRow(ctx,
-		`INSERT INTO faq_versions (faq_id, version_no, status, title, body, tag_ids, author_id)
-		 VALUES ($1, $2, 'draft', $3, $4, $5, $6) RETURNING `+versionCols,
-		id, no, c.Title, c.Body, c.TagIDs, authorID))
+		`INSERT INTO faq_versions (faq_id, version_no, status, title, body, tag_ids, related_tutorial_ids, author_id)
+		 VALUES ($1, $2, 'draft', $3, $4, $5, $6, $7) RETURNING `+versionCols,
+		id, no, c.Title, c.Body, c.TagIDs, c.RelatedTutorialIDs, authorID))
 }
 
 func (s PgStore) Create(ctx context.Context, authorID string, c Content) (Version, error) {

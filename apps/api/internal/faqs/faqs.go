@@ -7,9 +7,10 @@ package faqs
 import (
 	"errors"
 	"fmt"
-	"regexp"
 	"strings"
 	"time"
+
+	"github.com/ltln/bokashi-composting-webapp/apps/api/internal/tutorials"
 )
 
 type Status string
@@ -24,22 +25,20 @@ const (
 const (
 	maxTitle = 200
 	maxBody  = 20000
-	maxTags  = 100
 )
 
 var (
 	ErrInvalid  = errors.New("faqs: invalid content")
 	ErrNotFound = errors.New("faqs: not found")
 	ErrConflict = errors.New("faqs: conflict")
-
-	tagIDRe = regexp.MustCompile(`^tag_[a-z0-9_-]{1,64}$`)
 )
 
 // Content is the editable part of a version. There is no steps field.
 type Content struct {
-	Title  string   `json:"title"`
-	Body   string   `json:"body"`
-	TagIDs []string `json:"tagIds"`
+	Title              string   `json:"title"`
+	Body               string   `json:"body"`
+	TagIDs             []string `json:"tagIds"`
+	RelatedTutorialIDs []string `json:"relatedTutorialIds"`
 }
 
 // Version is one entry in an FAQ's history.
@@ -54,7 +53,7 @@ type Version struct {
 	Content
 }
 
-// Normalize trims the title and body, turns a nil tag list into an empty one
+// Normalize trims the title and body, turns nil id lists into empty ones
 // and validates.
 func Normalize(c Content) (Content, error) {
 	c.Title = strings.TrimSpace(c.Title)
@@ -68,18 +67,14 @@ func Normalize(c Content) (Content, error) {
 	if c.TagIDs == nil {
 		c.TagIDs = []string{}
 	}
-	if len(c.TagIDs) > maxTags {
-		return c, fmt.Errorf("%w: at most %d tags", ErrInvalid, maxTags)
+	if c.RelatedTutorialIDs == nil {
+		c.RelatedTutorialIDs = []string{}
 	}
-	seen := make(map[string]bool, len(c.TagIDs))
-	for _, t := range c.TagIDs {
-		if !tagIDRe.MatchString(t) {
-			return c, fmt.Errorf("%w: tag id %q must look like tag_<slug>", ErrInvalid, t)
-		}
-		if seen[t] {
-			return c, fmt.Errorf("%w: duplicate tag id %q", ErrInvalid, t)
-		}
-		seen[t] = true
+	if err := tutorials.ValidateIDList("tagIds", "tag", c.TagIDs); err != nil {
+		return c, fmt.Errorf("%w: %s", ErrInvalid, err)
+	}
+	if err := tutorials.ValidateIDList("relatedTutorialIds", "tut", c.RelatedTutorialIDs); err != nil {
+		return c, fmt.Errorf("%w: %s", ErrInvalid, err)
 	}
 	return c, nil
 }

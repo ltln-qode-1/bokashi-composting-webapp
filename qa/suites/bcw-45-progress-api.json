@@ -1,0 +1,154 @@
+{
+  "_about": "Epic BCW-45 (gamification rule evaluator, award writer and gam_* tables) is DB/worker-only with no user-visible surface; this is the closest API-level suite, covering the per-account progress API the evaluator will read from.",
+  "schema_version": "1.1.0",
+  "run_id": "bcw-45-progress-api",
+  "config": {
+    "base_url": "http://localhost:3000",
+    "parallelism": 1,
+    "video": "fail",
+    "default_timeout_ms": 15000
+  },
+  "namespace": {
+    "run_id": "bcw-45-progress-api",
+    "email": "qa+bcw-45-progress-api@example.com",
+    "tag": "QA RUN bcw-45-progress-api"
+  },
+  "scenarios": [
+    {
+      "name": "Recording a setup step persists it and the progress overview reports it",
+      "tags": [
+        "progress",
+        "api",
+        "happy-path"
+      ],
+      "session": true,
+      "steps": [
+        {
+          "kind": "action",
+          "op": "api",
+          "intent": "signed-in user records two sub-steps of setup_1",
+          "method": "PUT",
+          "api_path": "/api/me/progress/setup_1",
+          "body": {
+            "substepsDone": 2
+          },
+          "capture": {
+            "stored_item": "$.item",
+            "stored_done": "$.substepsDone"
+          }
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "the server echoes the item",
+          "expected": {
+            "kind": "capture_equals",
+            "capture_name": "stored_item",
+            "value": "setup_1"
+          }
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "the server stored two sub-steps",
+          "expected": {
+            "kind": "capture_equals",
+            "capture_name": "stored_done",
+            "value": "2"
+          }
+        },
+        {
+          "kind": "action",
+          "op": "api",
+          "intent": "read the progress overview back",
+          "method": "GET",
+          "api_path": "/api/me/progress",
+          "capture": {
+            "overview_first_item": "$.items[?(@.item=='setup_1')].substepsDone"
+          }
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "the overview reports the stored sub-steps",
+          "expected": {
+            "kind": "capture_equals",
+            "capture_name": "overview_first_item",
+            "value": "2"
+          }
+        }
+      ]
+    },
+    {
+      "name": "Daily check-in is stored and is idempotent within the day",
+      "tags": [
+        "checkin",
+        "api",
+        "happy-path"
+      ],
+      "session": true,
+      "steps": [
+        {
+          "kind": "action",
+          "op": "api",
+          "intent": "signed-in user checks in",
+          "method": "POST",
+          "api_path": "/api/me/checkin",
+          "capture": {
+            "checked_in": "$.streak.checkedInToday"
+          }
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "the check-in is recorded for today",
+          "expected": {
+            "kind": "capture_equals",
+            "capture_name": "checked_in",
+            "value": "true"
+          }
+        },
+        {
+          "kind": "action",
+          "op": "api",
+          "intent": "repeat the check-in",
+          "method": "POST",
+          "api_path": "/api/me/checkin",
+          "capture": {
+            "checked_in_again": "$.streak.checkedInToday"
+          }
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "the repeat leaves today checked in",
+          "expected": {
+            "kind": "capture_equals",
+            "capture_name": "checked_in_again",
+            "value": "true"
+          }
+        },
+        {
+          "kind": "action",
+          "op": "api",
+          "intent": "read the progress overview back",
+          "method": "GET",
+          "api_path": "/api/me/progress",
+          "capture": {
+            "stored_checked_in": "$.streak.checkedInToday"
+          }
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "the server persisted the check-in",
+          "expected": {
+            "kind": "capture_equals",
+            "capture_name": "stored_checked_in",
+            "value": "true"
+          }
+        }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,84 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "journey-paths.schema.json",
+  "title": "Journey paths",
+  "description": "POST-V1 (REQ-22, BCW-188): reserved contract for journey path visualization. Not part of v1: no route in openapi.yaml, no admin screen, and the build does not reference it. Derived from fixtures/journey-paths/sample.json, not copied from a research schema.",
+  "x-status": "post-v1",
+  "type": "object",
+  "required": ["query", "generated_at", "nodes", "links", "truncation"],
+  "properties": {
+    "x-status": { "type": "string" },
+    "_source": { "type": "string" },
+    "query": {
+      "type": "object",
+      "required": ["anchor_type", "start_event", "end_event", "measure", "window", "max_steps", "top_n", "min_users", "path_cleaning", "exclude_events", "segment_id"],
+      "properties": {
+        "anchor_type": { "type": "string" },
+        "start_event": { "type": "string" },
+        "end_event": { "type": ["string", "null"] },
+        "measure": { "type": "string" },
+        "window": {
+          "type": "object",
+          "required": ["from", "to", "conversion_window_seconds", "conversion_window_unit"],
+          "properties": {
+            "from": { "type": "string", "format": "date-time" },
+            "to": { "type": "string", "format": "date-time" },
+            "conversion_window_seconds": { "type": "integer", "minimum": 0 },
+            "conversion_window_unit": { "type": "string" }
+          }
+        },
+        "max_steps": { "type": "integer", "minimum": 1 },
+        "top_n": { "type": "integer", "minimum": 1 },
+        "min_users": { "type": "integer", "minimum": 0 },
+        "path_cleaning": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": ["regex", "alias"],
+            "properties": { "regex": { "type": "string" }, "alias": { "type": "string" } }
+          }
+        },
+        "exclude_events": { "type": "array", "items": { "type": "string" } },
+        "segment_id": { "type": ["string", "null"] }
+      }
+    },
+    "generated_at": { "type": "string", "format": "date-time" },
+    "nodes": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["id", "step_index", "label", "users", "dropped_off_here"],
+        "properties": {
+          "id": { "type": "string" },
+          "step_index": { "type": "integer", "minimum": 0 },
+          "label": { "type": "string" },
+          "users": { "type": "integer", "minimum": 0 },
+          "dropped_off_here": { "type": "integer", "minimum": 0 },
+          "is_wildcard_group": { "type": "boolean" }
+        }
+      }
+    },
+    "links": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["source", "target", "users", "avg_seconds_from_previous"],
+        "properties": {
+          "source": { "type": "string" },
+          "target": { "type": "string" },
+          "users": { "type": "integer", "minimum": 0 },
+          "avg_seconds_from_previous": { "type": "number", "minimum": 0 }
+        }
+      }
+    },
+    "truncation": {
+      "type": "object",
+      "required": ["top_n_applied", "transitions_dropped", "other_bucket_users"],
+      "properties": {
+        "top_n_applied": { "type": "boolean" },
+        "transitions_dropped": { "type": "integer", "minimum": 0 },
+        "other_bucket_users": { "type": "integer", "minimum": 0 }
+      }
+    }
+  }
+}

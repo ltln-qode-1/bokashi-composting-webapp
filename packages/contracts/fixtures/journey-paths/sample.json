@@ -1,0 +1,26 @@
+{
+  "x-status": "post-v1 (REQ-22, BCW-188): sample for the reserved journey-paths contract; not used by v1 routes, screens or the build",
+  "_source": "synthesized: searched PostHog paths/path-cleaning docs and Amplitude Journeys docs (fetched in the earlier journey-visualization run); both publish UI descriptions and images, not API response payloads, so no real response sample exists. All counts are invented for illustration and kept internally consistent (node users minus outflow equals dropped_off_here). Event names come from schema/contracts/user-event.schema.json.",
+  "query": {
+    "anchor_type": "start_event", "start_event": "step_started", "end_event": null, "measure": "uniques",
+    "window": { "from": "2026-11-01T00:00:00Z", "to": "2026-11-30T23:59:59Z", "conversion_window_seconds": 1209600, "conversion_window_unit": "clock" },
+    "max_steps": 5, "top_n": 50, "min_users": 10,
+    "path_cleaning": [ { "regex": "\\/tutorial\\/[a-z0-9-]+", "alias": "/tutorial/:slug" } ],
+    "exclude_events": ["session_start"], "segment_id": null
+  },
+  "generated_at": "2026-12-01T09:00:00Z",
+  "nodes": [
+    { "id": "0_step_started", "step_index": 0, "label": "step_started", "users": 400, "dropped_off_here": 50 },
+    { "id": "1_step_completed", "step_index": 1, "label": "step_completed", "users": 310, "dropped_off_here": 30 },
+    { "id": "1_faq_viewed", "step_index": 1, "label": "faq_viewed", "users": 40, "dropped_off_here": 40, "is_wildcard_group": false },
+    { "id": "2_step_started", "step_index": 2, "label": "step_started", "users": 280, "dropped_off_here": 30 },
+    { "id": "3_tutorial_completed", "step_index": 3, "label": "tutorial_completed", "users": 250, "dropped_off_here": 250 }
+  ],
+  "links": [
+    { "source": "0_step_started", "target": "1_step_completed", "users": 310, "avg_seconds_from_previous": 95.5 },
+    { "source": "0_step_started", "target": "1_faq_viewed", "users": 40, "avg_seconds_from_previous": 210.0 },
+    { "source": "1_step_completed", "target": "2_step_started", "users": 280, "avg_seconds_from_previous": 42.0 },
+    { "source": "2_step_started", "target": "3_tutorial_completed", "users": 250, "avg_seconds_from_previous": 780.2 }
+  ],
+  "truncation": { "top_n_applied": false, "transitions_dropped": 0, "other_bucket_users": 0 }
+}

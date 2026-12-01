@@ -63,7 +63,10 @@ func NewRouter(d *app.Deps) http.Handler {
 		streakclose.Register(api, d)
 		gamification.RegisterAdmin(api, d)
 		analyticsread.Register(api, d)
-		rolluphealth.Register(api, d)
+		rolluphealth.Register(api, d.RollupHealth, func(r *http.Request) bool {
+			u, ok := auth.UserFrom(r.Context())
+			return ok && u.IsAdmin
+		})
 	})
 
 	segmentdaily.RegisterInternal(r, d)

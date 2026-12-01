@@ -1,0 +1,239 @@
+{
+  "_about": "Epic BCW-112 content review workflow (BCW-175): submit, withdraw and edit-in-place on seeded draft tutorials. The routes return no readable version row, so server state is read back through the next call's state-dependent answer (invalid_state, a resubmit) and the content hash. Seed ids review_tutorial_id and edit_tutorial_id come from apps/api/cmd/api/qaseed.go.",
+  "schema_version": "1.1.0",
+  "run_id": "content-review",
+  "config": {
+    "base_url": "http://localhost:3000",
+    "parallelism": 1,
+    "video": "fail",
+    "default_timeout_ms": 15000
+  },
+  "namespace": {
+    "run_id": "content-review",
+    "email": "qa+content-review@example.com",
+    "tag": "QA RUN content-review"
+  },
+  "scenarios": [
+    {
+      "name": "An admin submits a draft for review and withdraws it",
+      "tags": [
+        "content-review",
+        "happy-path"
+      ],
+      "session": true,
+      "steps": [
+        {
+          "kind": "action",
+          "op": "api",
+          "intent": "submit the seeded draft for review",
+          "method": "POST",
+          "api_path": "/api/content-admin/tutorials/{{secret:QA_SEED_REVIEW_TUTORIAL_ID}}/submit",
+          "headers": {
+            "Origin": "{{secret:QA_BASE_URL}}"
+          },
+          "capture": {
+            "s": "$.status"
+          }
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "the version is in review",
+          "expected": {
+            "kind": "capture_equals",
+            "capture_name": "s",
+            "value": "in_review"
+          }
+        },
+        {
+          "kind": "action",
+          "op": "api",
+          "intent": "a second submit is refused because the server kept the in_review state",
+          "method": "POST",
+          "api_path": "/api/content-admin/tutorials/{{secret:QA_SEED_REVIEW_TUTORIAL_ID}}/submit",
+          "headers": {
+            "Origin": "{{secret:QA_BASE_URL}}"
+          },
+          "status": 409,
+          "capture": {
+            "err": "$.error"
+          }
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "the API answers invalid_state",
+          "expected": {
+            "kind": "capture_equals",
+            "capture_name": "err",
+            "value": "invalid_state"
+          }
+        },
+        {
+          "kind": "action",
+          "op": "api",
+          "intent": "withdraw the submission",
+          "method": "POST",
+          "api_path": "/api/content-admin/tutorials/{{secret:QA_SEED_REVIEW_TUTORIAL_ID}}/withdraw",
+          "headers": {
+            "Origin": "{{secret:QA_BASE_URL}}"
+          },
+          "capture": {
+            "w": "$.status"
+          }
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "the version is back to draft",
+          "expected": {
+            "kind": "capture_equals",
+            "capture_name": "w",
+            "value": "draft"
+          }
+        },
+        {
+          "kind": "action",
+          "op": "api",
+          "intent": "a second withdraw is refused because the server kept the draft state",
+          "method": "POST",
+          "api_path": "/api/content-admin/tutorials/{{secret:QA_SEED_REVIEW_TUTORIAL_ID}}/withdraw",
+          "headers": {
+            "Origin": "{{secret:QA_BASE_URL}}"
+          },
+          "status": 409,
+          "capture": {
+            "err2": "$.error"
+          }
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "the API answers invalid_state again",
+          "expected": {
+            "kind": "capture_equals",
+            "capture_name": "err2",
+            "value": "invalid_state"
+          }
+        }
+      ]
+    },
+    {
+      "name": "Editing an in-review tutorial returns it to draft with a new content hash",
+      "tags": [
+        "content-review",
+        "happy-path"
+      ],
+      "session": true,
+      "steps": [
+        {
+          "kind": "action",
+          "op": "api",
+          "intent": "submit the seeded draft",
+          "method": "POST",
+          "api_path": "/api/content-admin/tutorials/{{secret:QA_SEED_EDIT_TUTORIAL_ID}}/submit",
+          "headers": {
+            "Origin": "{{secret:QA_BASE_URL}}"
+          },
+          "capture": {
+            "h1": "$.contentHash",
+            "s": "$.status"
+          }
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "the version is in review",
+          "expected": {
+            "kind": "capture_equals",
+            "capture_name": "s",
+            "value": "in_review"
+          }
+        },
+        {
+          "kind": "action",
+          "op": "api",
+          "intent": "edit the in-review version in place",
+          "method": "PUT",
+          "api_path": "/api/content-admin/tutorials/{{secret:QA_SEED_EDIT_TUTORIAL_ID}}/draft",
+          "headers": {
+            "Origin": "{{secret:QA_BASE_URL}}"
+          },
+          "body": {
+            "title": "QA RUN {{run_id}} edited tutorial",
+            "steps": [
+              {
+                "stepId": "stp_1",
+                "body": "QA RUN {{run_id}} edited step",
+                "retired": false
+              }
+            ],
+            "tagIds": [],
+            "prerequisiteTutorialIds": []
+          },
+          "capture": {
+            "es": "$.status",
+            "h2": "$.contentHash"
+          }
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "an edit sends the version back to draft",
+          "expected": {
+            "kind": "capture_equals",
+            "capture_name": "es",
+            "value": "draft"
+          }
+        },
+        {
+          "kind": "action",
+          "op": "api",
+          "intent": "the edited draft can be submitted again, so the edit was stored as a draft",
+          "method": "POST",
+          "api_path": "/api/content-admin/tutorials/{{secret:QA_SEED_EDIT_TUTORIAL_ID}}/submit",
+          "headers": {
+            "Origin": "{{secret:QA_BASE_URL}}"
+          },
+          "capture": {
+            "s3": "$.status",
+            "h3": "$.contentHash"
+          }
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "the resubmitted version is in review",
+          "expected": {
+            "kind": "capture_equals",
+            "capture_name": "s3",
+            "value": "in_review"
+          }
+        },
+        {
+          "kind": "action",
+          "op": "transform",
+          "intent": "compare the hash seen before the edit with the one after",
+          "expr": "if $a == $b then \"same\" else \"changed\" end",
+          "vars": {
+            "a": "h1",
+            "b": "h3"
+          },
+          "capture": {
+            "cmp": "$"
+          }
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "the edit changed the content hash",
+          "expected": {
+            "kind": "capture_equals",
+            "capture_name": "cmp",
+            "value": "changed"
+          }
+        }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,341 @@
+{
+  "_about": "Epic BCW-112 content recommendation fields (BCW-130, BCW-135): a tutorial version carries prerequisiteTutorialIds and tagIds (relatedTutorialIds lives on FAQs, not tutorials). Set through the content-admin draft route, read back through GET /api/admin/tutorials/{id}/versions/{no}, refused when malformed or self-referencing, and carried on the public tutorial after publish. The API checks id format and self-reference, not that a well-formed id exists. Seed ids recs_edit_tutorial_id and recs_pub_tutorial_id come from apps/api/cmd/api/qaseed.go.",
+  "schema_version": "1.1.0",
+  "run_id": "content-recommendation-fields",
+  "config": {
+    "base_url": "http://localhost:3000",
+    "parallelism": 1,
+    "video": "fail",
+    "default_timeout_ms": 15000
+  },
+  "namespace": {
+    "run_id": "content-recommendation-fields",
+    "email": "qa+content-recommendation-fields@example.com",
+    "tag": "QA RUN content-recommendation-fields"
+  },
+  "scenarios": [
+    {
+      "name": "An admin sets recommendation fields on a draft tutorial and reads them back",
+      "tags": [
+        "content-recommendation-fields",
+        "happy-path"
+      ],
+      "session": true,
+      "steps": [
+        {
+          "kind": "action",
+          "op": "api",
+          "intent": "set prerequisite and tag on the draft",
+          "method": "PUT",
+          "api_path": "/api/content-admin/tutorials/{{secret:QA_SEED_RECS_EDIT_TUTORIAL_ID}}/draft",
+          "body": {
+            "title": "QA RUN {{run_id}} recs edit",
+            "steps": [
+              {
+                "stepId": "stp_1",
+                "body": "QA RUN {{run_id}} step",
+                "retired": false
+              }
+            ],
+            "tagIds": [
+              "tag_qa_one"
+            ],
+            "prerequisiteTutorialIds": [
+              "{{secret:QA_SEED_PUBLISHED_TUTORIAL_ID}}"
+            ]
+          },
+          "headers": {
+            "Origin": "{{secret:QA_BASE_URL}}"
+          },
+          "capture": {
+            "edit_status": "$.status"
+          }
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "the draft edit is accepted",
+          "expected": {
+            "kind": "capture_equals",
+            "capture_name": "edit_status",
+            "value": "draft"
+          }
+        },
+        {
+          "kind": "action",
+          "op": "api",
+          "intent": "read the draft version back through the admin API",
+          "method": "GET",
+          "api_path": "/api/admin/tutorials/{{secret:QA_SEED_RECS_EDIT_TUTORIAL_ID}}/versions/1",
+          "capture": {
+            "got_prereq": "$.prerequisiteTutorialIds[0]",
+            "got_tag": "$.tagIds[0]"
+          }
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "the prerequisite was stored",
+          "expected": {
+            "kind": "capture_equals",
+            "capture_name": "got_prereq",
+            "value": "{{secret:QA_SEED_PUBLISHED_TUTORIAL_ID}}"
+          }
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "the tag was stored",
+          "expected": {
+            "kind": "capture_equals",
+            "capture_name": "got_tag",
+            "value": "tag_qa_one"
+          }
+        }
+      ]
+    },
+    {
+      "name": "A malformed or self-referencing recommendation reference is refused",
+      "tags": [
+        "content-recommendation-fields",
+        "validation"
+      ],
+      "session": true,
+      "steps": [
+        {
+          "kind": "action",
+          "op": "api",
+          "intent": "a malformed prerequisite id is refused",
+          "method": "PUT",
+          "api_path": "/api/content-admin/tutorials/{{secret:QA_SEED_RECS_EDIT_TUTORIAL_ID}}/draft",
+          "body": {
+            "title": "QA RUN {{run_id}} bad ref",
+            "steps": [
+              {
+                "stepId": "stp_1",
+                "body": "QA RUN {{run_id}} step",
+                "retired": false
+              }
+            ],
+            "tagIds": [],
+            "prerequisiteTutorialIds": [
+              "not-a-tutorial"
+            ]
+          },
+          "headers": {
+            "Origin": "{{secret:QA_BASE_URL}}"
+          },
+          "status": 422,
+          "capture": {
+            "bad_error": "$.error"
+          }
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "the API answers validation_failed",
+          "expected": {
+            "kind": "capture_equals",
+            "capture_name": "bad_error",
+            "value": "validation_failed"
+          }
+        },
+        {
+          "kind": "action",
+          "op": "api",
+          "intent": "a tutorial as its own prerequisite is refused",
+          "method": "PUT",
+          "api_path": "/api/content-admin/tutorials/{{secret:QA_SEED_RECS_EDIT_TUTORIAL_ID}}/draft",
+          "body": {
+            "title": "QA RUN {{run_id}} self ref",
+            "steps": [
+              {
+                "stepId": "stp_1",
+                "body": "QA RUN {{run_id}} step",
+                "retired": false
+              }
+            ],
+            "tagIds": [],
+            "prerequisiteTutorialIds": [
+              "{{secret:QA_SEED_RECS_EDIT_TUTORIAL_ID}}"
+            ]
+          },
+          "headers": {
+            "Origin": "{{secret:QA_BASE_URL}}"
+          },
+          "status": 422,
+          "capture": {
+            "self_error": "$.error"
+          }
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "the API answers validation_failed for a self reference",
+          "expected": {
+            "kind": "capture_equals",
+            "capture_name": "self_error",
+            "value": "validation_failed"
+          }
+        },
+        {
+          "kind": "action",
+          "op": "api",
+          "intent": "a malformed tag id is refused",
+          "method": "PUT",
+          "api_path": "/api/content-admin/tutorials/{{secret:QA_SEED_RECS_EDIT_TUTORIAL_ID}}/draft",
+          "body": {
+            "title": "QA RUN {{run_id}} bad tag",
+            "steps": [
+              {
+                "stepId": "stp_1",
+                "body": "QA RUN {{run_id}} step",
+                "retired": false
+              }
+            ],
+            "tagIds": [
+              "Not A Tag"
+            ],
+            "prerequisiteTutorialIds": []
+          },
+          "headers": {
+            "Origin": "{{secret:QA_BASE_URL}}"
+          },
+          "status": 422,
+          "capture": {
+            "tag_error": "$.error"
+          }
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "the API answers validation_failed for a malformed tag",
+          "expected": {
+            "kind": "capture_equals",
+            "capture_name": "tag_error",
+            "value": "validation_failed"
+          }
+        }
+      ]
+    },
+    {
+      "name": "After publish the public tutorial carries the recommendation fields",
+      "tags": [
+        "content-recommendation-fields",
+        "publish",
+        "happy-path"
+      ],
+      "session": true,
+      "setup": [
+        {
+          "kind": "action",
+          "op": "api",
+          "intent": "set prerequisite and tag on the draft",
+          "method": "PUT",
+          "api_path": "/api/content-admin/tutorials/{{secret:QA_SEED_RECS_PUB_TUTORIAL_ID}}/draft",
+          "body": {
+            "title": "QA RUN {{run_id}} recs publish",
+            "steps": [
+              {
+                "stepId": "stp_1",
+                "body": "QA RUN {{run_id}} step",
+                "retired": false
+              }
+            ],
+            "tagIds": [
+              "tag_qa_two"
+            ],
+            "prerequisiteTutorialIds": [
+              "{{secret:QA_SEED_PUBLISHED_TUTORIAL_ID}}"
+            ]
+          },
+          "headers": {
+            "Origin": "{{secret:QA_BASE_URL}}"
+          }
+        }
+      ],
+      "steps": [
+        {
+          "kind": "action",
+          "op": "api",
+          "intent": "approve the draft version",
+          "method": "POST",
+          "api_path": "/api/content-admin/tutorials/{{secret:QA_SEED_RECS_PUB_TUTORIAL_ID}}/approve",
+          "headers": {
+            "Origin": "{{secret:QA_BASE_URL}}"
+          },
+          "capture": {
+            "approved_status": "$.status"
+          }
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "the version is approved",
+          "expected": {
+            "kind": "capture_equals",
+            "capture_name": "approved_status",
+            "value": "approved"
+          }
+        },
+        {
+          "kind": "action",
+          "op": "api",
+          "intent": "publish the draft",
+          "method": "POST",
+          "api_path": "/api/content-admin/tutorials/{{secret:QA_SEED_RECS_PUB_TUTORIAL_ID}}/publish",
+          "headers": {
+            "Origin": "{{secret:QA_BASE_URL}}"
+          },
+          "capture": {
+            "pub_status": "$.status"
+          }
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "the publish reports published",
+          "expected": {
+            "kind": "capture_equals",
+            "capture_name": "pub_status",
+            "value": "published"
+          }
+        },
+        {
+          "kind": "action",
+          "op": "api",
+          "intent": "read the public tutorial",
+          "method": "GET",
+          "api_path": "/api/content/tutorials/{{secret:QA_SEED_RECS_PUB_TUTORIAL_ID}}",
+          "headers": {
+            "Origin": "{{secret:QA_BASE_URL}}"
+          },
+          "capture": {
+            "pub_prereq": "$.prerequisiteTutorialIds[0]",
+            "pub_tag": "$.tagIds[0]"
+          }
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "the public tutorial lists the prerequisite",
+          "expected": {
+            "kind": "capture_equals",
+            "capture_name": "pub_prereq",
+            "value": "{{secret:QA_SEED_PUBLISHED_TUTORIAL_ID}}"
+          }
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "the public tutorial lists the tag",
+          "expected": {
+            "kind": "capture_equals",
+            "capture_name": "pub_tag",
+            "value": "tag_qa_two"
+          }
+        }
+      ]
+    }
+  ]
+}

@@ -14,6 +14,19 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
+  contract:
+    name: event contract
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: apps/api/go.mod
+          cache-dependency-path: apps/api/go.sum
+      - name: Event names match events.json
+        working-directory: apps/api
+        run: go test ./internal/events -run 'Matches|Placeholder'
+
   build:
     name: build (${{ matrix.app }})
     runs-on: ubuntu-latest

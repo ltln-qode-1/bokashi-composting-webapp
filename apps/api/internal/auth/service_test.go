@@ -398,7 +398,7 @@ func TestMe(t *testing.T) {
 	if rec.Code != http.StatusOK {
 		t.Fatalf("/api/me = %d", rec.Code)
 	}
-	if got := strings.TrimSpace(rec.Body.String()); got != `{"name":"An","avatarUrl":null,"isAdmin":true}` {
+	if got := strings.TrimSpace(rec.Body.String()); got != `{"name":"An","email":"a@example.com","avatarUrl":null,"isAdmin":true}` {
 		t.Errorf("body = %s", got)
 	}
 }

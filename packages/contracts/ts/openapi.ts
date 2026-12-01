@@ -2727,6 +2727,7 @@ export interface components {
         FeatureTarget: "Tab_1_Setup" | "Tab_2_FAQ" | "3D_Setup_Layer1" | "3D_Setup_Layer2" | "3D_Setup_Layer3" | "FAQ_1_Smell" | "FAQ_2_Maggots" | "FAQ_3_Liquid" | "FAQ_4_Mold" | "FAQ_5_Disposal";
         Me: {
             name: string;
+            email: string;
             avatarUrl: string | null;
             isAdmin: boolean;
         };

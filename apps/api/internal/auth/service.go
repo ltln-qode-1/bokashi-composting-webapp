@@ -286,13 +286,14 @@ func (s *service) logout(w http.ResponseWriter, r *http.Request) {
 
 type meResponse struct {
 	Name      string  `json:"name"`
+	Email     string  `json:"email"`
 	AvatarURL *string `json:"avatarUrl"`
 	IsAdmin   bool    `json:"isAdmin"`
 }
 
 func (s *service) me(w http.ResponseWriter, r *http.Request) {
 	u, _ := UserFrom(r.Context()) // RequireUser guarantees a user
-	resp := meResponse{Name: u.Name, IsAdmin: u.IsAdmin}
+	resp := meResponse{Name: u.Name, Email: u.Email, IsAdmin: u.IsAdmin}
 	if resp.Name == "" {
 		resp.Name = u.Email
 	}

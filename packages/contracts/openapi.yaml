@@ -358,9 +358,10 @@ components:
         - FAQ_5_Disposal
     Me:
       type: object
-      required: [name, avatarUrl, isAdmin]
+      required: [name, email, avatarUrl, isAdmin]
       properties:
         name: { type: string }
+        email: { type: string }
         avatarUrl: { type: [string, "null"] }
         isAdmin: { type: boolean }
     EventIn:

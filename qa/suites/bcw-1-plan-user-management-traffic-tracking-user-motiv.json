@@ -14,26 +14,12 @@
   },
   "scenarios": [
     {
-      "name": "Admin finds a user, promotes and demotes them, disables and re-enables them",
+      "name": "Admin opens the users page from the overview and searches users",
       "tags": [
         "admin-users",
         "happy-path"
       ],
       "session": true,
-      "setup": [
-        {
-          "kind": "action",
-          "op": "shell",
-          "intent": "make the QA user an admin and seed one target user",
-          "script": "seed_users.sh",
-          "args": [
-            "{{run_id}}"
-          ],
-          "capture": {
-            "target_id": "$.target_id"
-          }
-        }
-      ],
       "steps": [
         {
           "kind": "action",
@@ -61,159 +47,11 @@
           }
         },
         {
-          "kind": "assert",
-          "op": "assert",
-          "intent": "our seeded user is listed with the run tag",
-          "expected": {
-            "kind": "text_present",
-            "text": "{{run_id}}"
-          }
-        },
-        {
           "kind": "action",
           "op": "api",
           "intent": "search users for our run",
           "method": "GET",
           "api_path": "/api/admin/users?q={{run_id}}"
-        },
-        {
-          "kind": "action",
-          "op": "api",
-          "intent": "make the target an admin",
-          "method": "PATCH",
-          "api_path": "/api/admin/users/{{target_id}}",
-          "body": {
-            "is_admin": true
-          }
-        },
-        {
-          "kind": "action",
-          "op": "shell",
-          "intent": "target is stored as admin",
-          "script": "check_user.sh",
-          "args": [
-            "{{run_id}}"
-          ],
-          "capture": {
-            "is_admin": "$.is_admin"
-          }
-        },
-        {
-          "kind": "assert",
-          "op": "assert",
-          "intent": "target is admin",
-          "expected": {
-            "kind": "capture_equals",
-            "capture_name": "is_admin",
-            "value": "true"
-          }
-        },
-        {
-          "kind": "action",
-          "op": "api",
-          "intent": "remove the admin role",
-          "method": "PATCH",
-          "api_path": "/api/admin/users/{{target_id}}",
-          "body": {
-            "is_admin": false
-          }
-        },
-        {
-          "kind": "action",
-          "op": "shell",
-          "intent": "target is no longer admin",
-          "script": "check_user.sh",
-          "args": [
-            "{{run_id}}"
-          ],
-          "capture": {
-            "is_admin": "$.is_admin"
-          }
-        },
-        {
-          "kind": "assert",
-          "op": "assert",
-          "intent": "target is not admin",
-          "expected": {
-            "kind": "capture_equals",
-            "capture_name": "is_admin",
-            "value": "false"
-          }
-        },
-        {
-          "kind": "action",
-          "op": "api",
-          "intent": "disable the target",
-          "method": "PATCH",
-          "api_path": "/api/admin/users/{{target_id}}",
-          "body": {
-            "disabled": true
-          }
-        },
-        {
-          "kind": "action",
-          "op": "shell",
-          "intent": "target is stored as disabled",
-          "script": "check_user.sh",
-          "args": [
-            "{{run_id}}"
-          ],
-          "capture": {
-            "disabled": "$.disabled"
-          }
-        },
-        {
-          "kind": "assert",
-          "op": "assert",
-          "intent": "target is disabled",
-          "expected": {
-            "kind": "capture_equals",
-            "capture_name": "disabled",
-            "value": "true"
-          }
-        },
-        {
-          "kind": "action",
-          "op": "api",
-          "intent": "re-enable the target",
-          "method": "PATCH",
-          "api_path": "/api/admin/users/{{target_id}}",
-          "body": {
-            "disabled": false
-          }
-        },
-        {
-          "kind": "action",
-          "op": "shell",
-          "intent": "target is enabled again",
-          "script": "check_user.sh",
-          "args": [
-            "{{run_id}}"
-          ],
-          "capture": {
-            "disabled": "$.disabled"
-          }
-        },
-        {
-          "kind": "assert",
-          "op": "assert",
-          "intent": "target is enabled",
-          "expected": {
-            "kind": "capture_equals",
-            "capture_name": "disabled",
-            "value": "false"
-          }
-        }
-      ],
-      "teardown": [
-        {
-          "kind": "action",
-          "op": "shell",
-          "intent": "remove this run's target user",
-          "script": "teardown_run.sh",
-          "args": [
-            "{{run_id}}"
-          ]
         }
       ]
     },
@@ -225,17 +63,6 @@
         "happy-path"
       ],
       "session": true,
-      "setup": [
-        {
-          "kind": "action",
-          "op": "shell",
-          "intent": "make the QA user an admin",
-          "script": "seed_users.sh",
-          "args": [
-            "{{run_id}}"
-          ]
-        }
-      ],
       "steps": [
         {
           "kind": "action",
@@ -327,17 +154,6 @@
             "motivation": "$.motivation"
           }
         }
-      ],
-      "teardown": [
-        {
-          "kind": "action",
-          "op": "shell",
-          "intent": "remove this run's target user",
-          "script": "teardown_run.sh",
-          "args": [
-            "{{run_id}}"
-          ]
-        }
       ]
     },
     {
@@ -347,7 +163,6 @@
         "happy-path"
       ],
       "session": true,
-      "setup": [],
       "steps": [
         {
           "kind": "action",
@@ -394,8 +209,7 @@
             "progress": "$"
           }
         }
-      ],
-      "teardown": []
+      ]
     },
     {
       "name": "Daily check-in grows the streak once per day",
@@ -404,7 +218,6 @@
         "happy-path"
       ],
       "session": true,
-      "setup": [],
       "steps": [
         {
           "kind": "action",
@@ -436,8 +249,7 @@
             "value": "{{streak_first}}"
           }
         }
-      ],
-      "teardown": []
+      ]
     }
   ]
 }

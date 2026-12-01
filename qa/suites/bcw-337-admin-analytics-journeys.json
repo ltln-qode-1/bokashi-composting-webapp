@@ -22,17 +22,6 @@
         "happy-path"
       ],
       "session": true,
-      "setup": [
-        {
-          "kind": "action",
-          "op": "shell",
-          "intent": "make the QA user an admin",
-          "script": "seed_users.sh",
-          "args": [
-            "{{run_id}}"
-          ]
-        }
-      ],
       "steps": [
         {
           "kind": "action",
@@ -159,8 +148,7 @@
             "value": "0"
           }
         }
-      ],
-      "teardown": []
+      ]
     },
     {
       "name": "Admin changes the drop-off tutorial and range and the server echoes them",
@@ -170,17 +158,6 @@
         "happy-path"
       ],
       "session": true,
-      "setup": [
-        {
-          "kind": "action",
-          "op": "shell",
-          "intent": "make the QA user an admin",
-          "script": "seed_users.sh",
-          "args": [
-            "{{run_id}}"
-          ]
-        }
-      ],
       "steps": [
         {
           "kind": "action",
@@ -298,8 +275,7 @@
             "value": "2026-03-14"
           }
         }
-      ],
-      "teardown": []
+      ]
     },
     {
       "name": "Admin sees the segment names the API returns, seven segments and both day bases",
@@ -310,17 +286,6 @@
         "happy-path"
       ],
       "session": true,
-      "setup": [
-        {
-          "kind": "action",
-          "op": "shell",
-          "intent": "make the QA user an admin",
-          "script": "seed_users.sh",
-          "args": [
-            "{{run_id}}"
-          ]
-        }
-      ],
       "steps": [
         {
           "kind": "action",
@@ -400,8 +365,7 @@
             "value": "0"
           }
         }
-      ],
-      "teardown": []
+      ]
     }
   ]
 }

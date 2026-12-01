@@ -23,17 +23,6 @@
         "happy-path"
       ],
       "session": true,
-      "setup": [
-        {
-          "kind": "action",
-          "op": "shell",
-          "intent": "make the QA user an admin",
-          "script": "seed_users.sh",
-          "args": [
-            "{{run_id}}"
-          ]
-        }
-      ],
       "steps": [
         {
           "kind": "action",

@@ -22,20 +22,6 @@
         "happy-path"
       ],
       "session": true,
-      "setup": [
-        {
-          "kind": "action",
-          "op": "shell",
-          "intent": "make the QA user an admin",
-          "script": "seed_users.sh",
-          "args": [
-            "{{run_id}}"
-          ],
-          "capture": {
-            "target_id": "$.target_id"
-          }
-        }
-      ],
       "steps": [
         {
           "kind": "action",
@@ -73,20 +59,6 @@
         "happy-path"
       ],
       "session": true,
-      "setup": [
-        {
-          "kind": "action",
-          "op": "shell",
-          "intent": "make the QA user an admin",
-          "script": "seed_users.sh",
-          "args": [
-            "{{run_id}}"
-          ],
-          "capture": {
-            "target_id": "$.target_id"
-          }
-        }
-      ],
       "steps": [
         {
           "kind": "action",

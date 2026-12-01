@@ -1,9 +1,7 @@
 "use client";
 
 import { useRef, useState } from "react";
-import { LogoMark } from "@/components/shell/icons";
 import { admin } from "@/content/admin";
-import { site } from "@/content/site";
 import { ExportMenu } from "./ExportMenu";
 import { exportChartPng } from "./exportPng";
 import { FeatureChart } from "./FeatureChart";
@@ -40,15 +38,14 @@ export function AdminDashboard() {
   };
 
   return (
-    <div className="min-h-dvh bg-bk-admin-bg">
-      <header className="border-b border-bk-divider bg-bk-surface">
-        <div className="mx-auto flex max-w-[1240px] flex-wrap items-center gap-3 px-4 py-2.5 md:px-6">
-          <LogoMark className="size-8 flex-none" />
-          <span className="text-base font-bold">{site.name}</span>
-          <span className="rounded-full bg-bk-pill-neutral px-2.5 py-1 text-xs font-semibold text-bk-illo-label">
-            {admin.brandSuffix}
-          </span>
-          <span className="flex-1" />
+    <div>
+      <div className="flex flex-col gap-5">
+        <div className="flex flex-wrap items-end gap-4">
+          <div className="flex flex-[999_1_360px] flex-col gap-1.5">
+            <h1 className="m-0 text-[28px] font-bold leading-9">{admin.heading}</h1>
+            <p className="m-0 text-sm leading-5 text-bk-muted">{admin.subheading(data ? rangeText(data) : "…")}</p>
+          </div>
+          <div className="flex flex-auto flex-wrap items-center justify-end gap-2">
           <span
             role="status"
             className="flex items-center gap-2 rounded-full bg-bk-nav-active px-3 py-1.5 text-[13px] font-semibold text-bk-primary-dark"
@@ -58,16 +55,6 @@ export function AdminDashboard() {
             </svg>
             {admin.online(data ? formatNumber(data.online) : "–")}
           </span>
-        </div>
-      </header>
-
-      <main className="mx-auto flex max-w-[1240px] flex-col gap-5 px-4 pb-12 pt-6 md:px-6">
-        <div className="flex flex-wrap items-end gap-4">
-          <div className="flex flex-[999_1_360px] flex-col gap-1.5">
-            <h1 className="m-0 text-[28px] font-bold leading-9">{admin.heading}</h1>
-            <p className="m-0 text-sm leading-5 text-bk-muted">{admin.subheading(data ? rangeText(data) : "…")}</p>
-          </div>
-          <div className="flex flex-auto flex-wrap justify-end gap-2">
             <Segmented<OverviewRange>
               label={admin.rangeLabel}
               options={admin.ranges}
@@ -119,7 +106,7 @@ export function AdminDashboard() {
             </div>
           ))}
         </section>
-      </main>
+      </div>
 
       {/* Off-screen source of the PNG export (the table above is HTML, the PNG needs an SVG). */}
       <div aria-hidden="true" className="pointer-events-none fixed -left-[10000px] top-0 w-[640px] bg-bk-surface text-bk-ink">

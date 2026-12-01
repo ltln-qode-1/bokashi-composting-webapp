@@ -13,6 +13,7 @@ Spec for AI agents (and humans) working in this repo. The full product and techn
 
   Each step has an animated 2D SVG cross-section, pause/replay, sub-step progress and a checklist.
 - **Tab 2 · Cẩm nang sự cố:** 5 troubleshooting FAQs (smell, flies/maggots, leachate, mold, disposal), each with its own animation.
+- **Progress:** each signed-in user's checklist progress, daily check-ins and badges are stored per account (`/api/me/progress`, `/api/me/checkin`). Usage events stay anonymous.
 - **Tracking:** anonymous usage events go into `web_access_logs`.
 
   | Event | Feature_Target values |
@@ -21,6 +22,9 @@ Spec for AI agents (and humans) working in this repo. The full product and techn
   | `switch_tab` | `Tab_1_Setup`, `Tab_2_FAQ` |
   | `view_3d_step` | `3D_Setup_Layer1`–`3D_Setup_Layer3` |
   | `click_faq_3d` | `FAQ_1_Smell` … `FAQ_5_Disposal` |
+  | `step_complete` | `3D_Setup_Layer1`–`3D_Setup_Layer3` |
+  | `faq_complete` | `FAQ_1_Smell` … `FAQ_5_Disposal` |
+  | `checkin`, `badge_earned` | — |
 
   The login screen is **not** tracked.
 - **Admin dashboard (`/admin`):** "Tổng quan truy cập", served by one endpoint (`GET /api/admin/overview`).
@@ -89,5 +93,5 @@ make admin EMAIL=a@b.c   # promote an existing user to admin
 - **Touch targets:** at least 44 px. Use real `<button>` and `<a>` elements with `aria-label` on icon-only buttons.
 - **Event names:** event types and targets come from `packages/contracts/events.json` and its generated code. Never hand-type them. After changing contracts or SQL, run `make gen` and commit the generated output.
 - **Privacy:** no PII in `web_access_logs`. Use the anonymous `session_id` and the HMAC `user_hash` only.
-- **Admins:** promoted manually in the database (`users.is_admin`). There is no allowlist or admin-management UI.
+- **Admins:** admins manage users at `/admin/users` (search, promote or demote, disable or re-enable). Accounts are disabled, never deleted: there is no delete endpoint, and disabling ends the user's sessions. `make admin EMAIL=…` still works to promote the first admin in the database (`users.is_admin`). There is no allowlist.
 - **Out of scope unless asked:** a Share button, tracking on the login screen, Redis.

@@ -89,9 +89,17 @@ const privacyVi: LegalPageContent = {
       ],
     },
     {
-      heading: "4. Quyền của bạn",
+      heading: "4. Tiến độ và tài khoản",
       paragraphs: [
-        "Bạn có thể yêu cầu xoá tài khoản và dữ liệu liên quan bằng cách liên hệ với nhóm phát triển.",
+        "Tiến độ thực hiện (các mục đã hoàn thành, lần kiểm tra thùng mỗi ngày và huy hiệu) được lưu theo tài khoản của bạn để bạn tiếp tục trên mọi thiết bị.",
+        "Các sự kiện sử dụng ẩn danh ở mục 2, kể cả sự kiện hoàn thành bước, kiểm tra thùng và nhận huy hiệu, vẫn ẩn danh: chúng không chứa tên hay email của bạn.",
+        "Quản trị viên có thể vô hiệu hoá tài khoản nhưng không xoá tài khoản. Khi bị vô hiệu hoá, bạn bị đăng xuất và không thể đăng nhập cho đến khi tài khoản được bật lại; dữ liệu tiến độ vẫn được giữ.",
+      ],
+    },
+    {
+      heading: "5. Quyền của bạn",
+      paragraphs: [
+        "Bạn có thể liên hệ với nhóm phát triển để hỏi về dữ liệu gắn với tài khoản của mình.",
       ],
     },
   ],
@@ -162,9 +170,17 @@ const privacyEn: LegalPageContent = {
       ],
     },
     {
-      heading: "4. Your Rights",
+      heading: "4. Progress and Accounts",
       paragraphs: [
-        "You can request deletion of your account and associated data by contacting the development team.",
+        "Your progress (completed items, daily bin check-ins and badges) is stored per account so you can continue on any device.",
+        "The anonymous usage events in section 2, including step completion, check-in and badge events, stay anonymous: they never contain your name or email.",
+        "Administrators can disable an account but never delete it. A disabled account is signed out and cannot sign in until it is re-enabled; its progress data is kept.",
+      ],
+    },
+    {
+      heading: "5. Your Rights",
+      paragraphs: [
+        "You can contact the development team with questions about the data tied to your account.",
       ],
     },
   ],

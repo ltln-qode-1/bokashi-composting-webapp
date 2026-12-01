@@ -253,6 +253,14 @@ Recreates the `Tracking` board:
   - "Xuất CSV" opens `/api/admin/export.csv`.
   - "Tải biểu đồ cho báo cáo" exports the feature chart as a PNG on the client (serialize SVG → canvas → `toBlob`), which meets the report acceptance criterion.
 - **Live data.** "Real-time" indicator: poll every 15 s (SSE can be added later if needed).
+- **Retention and motivation.** Cards for returning users and the motivation funnel (`step_complete`, `faq_complete`, `checkin`, `badge_earned`), computed from `user_hash` counts only.
+
+#### Users page (`/admin/users`)
+- **List.** Search by name or email (case-insensitive substring), status filter (all / active / disabled), cursor pagination. Each row shows the number of completed items, never the progress detail.
+- **Actions.** `PATCH /api/admin/users/{id}` promotes or demotes an admin and disables or re-enables an account.
+- **Disable, never delete.** Disabling sets `status=disabled` and deletes the user's sessions; the user gets `401 account_disabled` until re-enabled. No endpoint deletes a user, and their progress is kept.
+- **Guards.** `409` if a change would remove the last active admin, or if an admin edits themselves.
+- **First admin.** `make admin EMAIL=…` still promotes a user directly in the database.
 
 ### 4.7 Responsive behavior
 - **Mobile (<768 px).** Matches the 390-wide boards: bottom nav and stacked content.
@@ -265,7 +273,7 @@ Recreates the `Tracking` board:
 - OAuth `state` plus PKCE, and server-side sessions that can be revoked.
 - Same-origin cookies and CSRF protection on POST (`SameSite=Lax` plus an `Origin` header check).
 - Rate limiting on `/api/events` and the auth endpoints.
-- Static Terms and Privacy pages, both linked from login. The privacy page explains the anonymous tracking.
+- Static Terms and Privacy pages, both linked from login. The privacy page explains the anonymous tracking, that progress, check-ins and badges are stored per account, and that accounts are disabled, not deleted.
 
 ---
 

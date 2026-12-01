@@ -190,6 +190,52 @@ components:
       required: [accepted]
       properties:
         accepted: { type: integer }
+    IngestItem:
+      type: object
+      description: The event envelope plus the userId the client acts as. Unknown fields are rejected.
+      required: [schemaVersion, eventId, eventName, occurredAt, timezone, sessionId, userId]
+      additionalProperties: false
+      properties:
+        schemaVersion: { type: string, enum: ["1"] }
+        eventId: { type: string, format: uuid }
+        eventName: { $ref: "#/components/schemas/EventType" }
+        featureTarget: { $ref: "#/components/schemas/FeatureTarget" }
+        occurredAt: { type: string, format: date-time }
+        timezone: { type: string, description: IANA zone name or UTC. }
+        sessionId: { type: string, pattern: "^[A-Za-z0-9_-]{8,64}$" }
+        userId: { type: string, format: uuid }
+    IngestBatch:
+      type: object
+      required: [events]
+      properties:
+        events:
+          type: array
+          minItems: 1
+          maxItems: 100
+          items: { $ref: "#/components/schemas/IngestItem" }
+    IngestItemResult:
+      type: object
+      required: [index, status, code]
+      properties:
+        index: { type: integer }
+        eventId: { type: string }
+        status:
+          type: integer
+          description: The HTTP status the item earned on its own (202, 403, 422 or 503).
+        code:
+          type: string
+          enum: [accepted, invalid_envelope, user_mismatch, consent_required, event_ts_out_of_range, consent_unavailable]
+        fields:
+          type: array
+          items: { type: string }
+          description: Violated envelope fields, set with invalid_envelope.
+    IngestResults:
+      type: object
+      required: [results]
+      properties:
+        results:
+          type: array
+          items: { $ref: "#/components/schemas/IngestItemResult" }
     Summary:
       type: object
       properties:
@@ -732,6 +778,45 @@ paths:
               schema: { $ref: "#/components/schemas/Error" }
         "429":
           description: Rate limited.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Error" }
+
+  /api/v1/events:
+    post:
+      tags: [events]
+      summary: Validate a batch of event envelopes (max 100 items, 256 KiB)
+      security: [{ session: [] }]
+      description: >
+        Part A of ingestion: authentication, batch limits and per-item checks,
+        in this order per item: envelope, userId equals the session user,
+        occurredAt within the previous UTC month through now, and the
+        analytics consent gate (step_* events skip the consent read). Items
+        are judged independently; the response lists one result per item and
+        nothing is stored by this endpoint yet.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/IngestBatch" }
+      responses:
+        "200":
+          description: One result per item, in request order.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/IngestResults" }
+        "400":
+          description: Malformed body or empty batch.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Error" }
+        "401":
+          description: No session ("unauthenticated").
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Error" }
+        "413":
+          description: More than 100 items or a body over 256 KiB.
           content:
             application/json:
               schema: { $ref: "#/components/schemas/Error" }

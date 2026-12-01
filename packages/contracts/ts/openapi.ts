@@ -600,6 +600,76 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/events": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Validate a batch of event envelopes (max 100 items, 256 KiB)
+         * @description Part A of ingestion: authentication, batch limits and per-item checks, in this order per item: envelope, userId equals the session user, occurredAt within the previous UTC month through now, and the analytics consent gate (step_* events skip the consent read). Items are judged independently; the response lists one result per item and nothing is stored by this endpoint yet.
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["IngestBatch"];
+                };
+            };
+            responses: {
+                /** @description One result per item, in request order. */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["IngestResults"];
+                    };
+                };
+                /** @description Malformed body or empty batch. */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description No session ("unauthenticated"). */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description More than 100 items or a body over 256 KiB. */
+                413: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/admin/overview": {
         parameters: {
             query?: never;
@@ -1444,6 +1514,38 @@ export interface components {
         };
         EventsAccepted: {
             accepted: number;
+        };
+        /** @description The event envelope plus the userId the client acts as. Unknown fields are rejected. */
+        IngestItem: {
+            /** @enum {string} */
+            schemaVersion: "1";
+            /** Format: uuid */
+            eventId: string;
+            eventName: components["schemas"]["EventType"];
+            featureTarget?: components["schemas"]["FeatureTarget"];
+            /** Format: date-time */
+            occurredAt: string;
+            /** @description IANA zone name or UTC. */
+            timezone: string;
+            sessionId: string;
+            /** Format: uuid */
+            userId: string;
+        };
+        IngestBatch: {
+            events: components["schemas"]["IngestItem"][];
+        };
+        IngestItemResult: {
+            index: number;
+            eventId?: string;
+            /** @description The HTTP status the item earned on its own (202, 403, 422 or 503). */
+            status: number;
+            /** @enum {string} */
+            code: "accepted" | "invalid_envelope" | "user_mismatch" | "consent_required" | "event_ts_out_of_range" | "consent_unavailable";
+            /** @description Violated envelope fields, set with invalid_envelope. */
+            fields?: string[];
+        };
+        IngestResults: {
+            results: components["schemas"]["IngestItemResult"][];
         };
         Summary: {
             totalEvents?: number;

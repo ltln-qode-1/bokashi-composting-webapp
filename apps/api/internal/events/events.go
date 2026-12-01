@@ -72,6 +72,9 @@ func Register(r chi.Router, d *app.Deps) {
 		h.Log.Warn("USER_HASH_SECRET not set; events are stored without user_hash")
 	}
 	r.With(auth.RequireUser, RateLimit()).Post("/events", h.ServeHTTP)
+	// The v1 route answers its own 401 ("unauthenticated") and is mounted
+	// without the rate limiter: part B (BCW-239) owns the write path.
+	r.Post("/v1/events", newIngest(d).serve)
 }
 
 // RateLimit limits event ingest to ~120 requests a minute per auth session.

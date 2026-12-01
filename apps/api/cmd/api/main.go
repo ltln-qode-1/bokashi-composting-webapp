@@ -43,6 +43,8 @@ import (
 	"github.com/ltln/bokashi-composting-webapp/apps/api/internal/partitions"
 	"github.com/ltln/bokashi-composting-webapp/apps/api/internal/segmentdaily"
 	"github.com/ltln/bokashi-composting-webapp/apps/api/internal/streakclose"
+	"github.com/ltln/bokashi-composting-webapp/apps/api/internal/faqs"
+	"github.com/ltln/bokashi-composting-webapp/apps/api/internal/tutorials"
 )
 
 func main() {

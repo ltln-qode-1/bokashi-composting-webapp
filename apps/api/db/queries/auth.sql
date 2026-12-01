@@ -1,8 +1,6 @@
 -- name: UpsertUserByGoogleSub :one
 -- Creates the user on first login; later logins refresh the profile fields.
--- is_admin and status are never touched here (admin API / `make admin`).
--- last_login_at is stamped for active users only; a disabled user's row is
--- returned unchanged so the caller can refuse the login.
+-- Only the profile fields and last_login_at change on conflict, and last_login_at moves for active users only.
 INSERT INTO users (google_sub, email, name, avatar_url, last_login_at)
 VALUES ($1, $2, $3, $4, now())
 ON CONFLICT (google_sub) DO UPDATE

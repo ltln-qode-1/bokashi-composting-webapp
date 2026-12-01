@@ -105,9 +105,7 @@ type UpsertUserByGoogleSubParams struct {
 }
 
 // Creates the user on first login; later logins refresh the profile fields.
-// is_admin and status are never touched here (admin API / `make admin`).
-// last_login_at is stamped for active users only; a disabled user's row is
-// returned unchanged so the caller can refuse the login.
+// Only the profile fields and last_login_at change on conflict, and last_login_at moves for active users only.
 func (q *Queries) UpsertUserByGoogleSub(ctx context.Context, arg UpsertUserByGoogleSubParams) (User, error) {
 	row := q.db.QueryRow(ctx, upsertUserByGoogleSub,
 		arg.GoogleSub,

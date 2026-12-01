@@ -1,0 +1,61 @@
+{
+  "_about": "Epic BCW-78 left no card text in the repo and shipped no suite; its only trace is the BCW-307 build fix to the generated contracts. Nearest observable surface is the recommendation slate (GET /api/me/recommendations) read as the signed-in user, which /api/me identifies (BCW-339). Distinct from bcw-326, which covers consent changes.",
+  "schema_version": "1.1.0",
+  "run_id": "bcw-350-me-recommendation-slate",
+  "config": {
+    "base_url": "http://localhost:3000",
+    "parallelism": 1,
+    "video": "fail",
+    "default_timeout_ms": 15000
+  },
+  "namespace": {
+    "run_id": "bcw-350-me-recommendation-slate",
+    "email": "qa+bcw-350-me-recommendation-slate@example.com",
+    "tag": "QA RUN bcw-350-me-recommendation-slate"
+  },
+  "scenarios": [
+    {
+      "name": "Signed-in learner without consent gets the non-personalised slate",
+      "tags": ["recommendations", "api", "happy-path"],
+      "session": true,
+      "steps": [
+        {
+          "kind": "action",
+          "op": "api",
+          "intent": "read the signed-in user",
+          "method": "GET",
+          "api_path": "/api/me",
+          "capture": { "me_email": "$.email" }
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "the session belongs to the QA login user",
+          "expected": {
+            "kind": "capture_equals",
+            "capture_name": "me_email",
+            "value": "{{secret:QA_LOGIN_EMAIL}}"
+          }
+        },
+        {
+          "kind": "action",
+          "op": "api",
+          "intent": "read the recommendation slate",
+          "method": "GET",
+          "api_path": "/api/me/recommendations",
+          "capture": { "basis": "$.basis" }
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "with no consent on record the slate is non-personalised",
+          "expected": {
+            "kind": "capture_equals",
+            "capture_name": "basis",
+            "value": "non_personalised"
+          }
+        }
+      ]
+    }
+  ]
+}

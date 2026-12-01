@@ -33,6 +33,7 @@ import (
 	apihttp "github.com/ltln/bokashi-composting-webapp/apps/api/internal/http"
 	"github.com/ltln/bokashi-composting-webapp/apps/api/internal/ruleworker"
 	"github.com/ltln/bokashi-composting-webapp/apps/api/internal/store"
+	"github.com/ltln/bokashi-composting-webapp/apps/api/internal/partitions"
 	"github.com/ltln/bokashi-composting-webapp/apps/api/internal/streakclose"
 )
 
@@ -86,6 +87,10 @@ func serve(ctx context.Context, cfg config.Config, log *slog.Logger) error {
 		}
 		closer := &streakclose.Job{Pool: pool, Log: log, Location: loc}
 		go closer.Run(ctx)
+		go (&partitions.Job{
+			Pool: pool, Log: log, Interval: cfg.PartitionInterval,
+			Ahead: cfg.PartitionAheadMonths, RetentionMonths: cfg.EventRetentionMonths,
+		}).Run(ctx)
 		go (&ruleworker.Worker{Pool: pool, Log: log}).Run(ctx)
 	} else {
 		log.Warn("DATABASE_URL not set; serving without a database")

@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"log/slog"
 	"os"
+	"strconv"
 	"strings"
 	"time"
 )
@@ -31,6 +32,15 @@ type Config struct {
 	// SchedulerTZ is the zone the in-process jobs bucket days in.
 	SchedulerTZ string // SCHEDULER_TZ, default UTC
 
+	// PartitionInterval is how often the partition lifecycle job runs.
+	PartitionInterval time.Duration // PARTITION_JOB_INTERVAL, default 24h
+	// PartitionAheadMonths is how many months beyond the current one get an
+	// event_store partition.
+	PartitionAheadMonths int // EVENT_STORE_PARTITION_AHEAD_MONTHS, default 2
+	// EventRetentionMonths is how many months an event_store partition is kept
+	// after its range ends; legal may change it.
+	EventRetentionMonths int // EVENT_RETENTION_MONTHS, default 13
+
 	// BundlePollFloor is the minimum gap between two bundle fetches per client.
 	BundlePollFloor time.Duration // BUNDLE_POLL_FLOOR, default 1h
 }
@@ -53,6 +63,12 @@ func Load() (Config, error) {
 	if d, err := time.ParseDuration(getenv("BUNDLE_POLL_FLOOR", "1h")); err == nil && d > 0 {
 		c.BundlePollFloor = d
 	}
+	c.PartitionInterval = 24 * time.Hour
+	if d, err := time.ParseDuration(getenv("PARTITION_JOB_INTERVAL", "24h")); err == nil && d > 0 {
+		c.PartitionInterval = d
+	}
+	c.PartitionAheadMonths = getenvInt("EVENT_STORE_PARTITION_AHEAD_MONTHS", 2, 1)
+	c.EventRetentionMonths = getenvInt("EVENT_RETENTION_MONTHS", 13, 1)
 	if err := c.LogLevel.UnmarshalText([]byte(getenv("LOG_LEVEL", "info"))); err != nil {
 		return Config{}, fmt.Errorf("LOG_LEVEL: %w", err)
 	}
@@ -62,6 +78,15 @@ func Load() (Config, error) {
 func getenv(key, def string) string {
 	if v := strings.TrimSpace(os.Getenv(key)); v != "" {
 		return v
+	}
+	return def
+}
+
+// getenvInt reads an integer of at least min, falling back to def when the
+// variable is unset, malformed or too small.
+func getenvInt(key string, def, min int) int {
+	if n, err := strconv.Atoi(getenv(key, "")); err == nil && n >= min {
+		return n
 	}
 	return def
 }

@@ -56,12 +56,25 @@
         },
         {
           "kind": "action",
+          "op": "api",
+          "intent": "read the seeded published tutorial",
+          "method": "GET",
+          "api_path": "/api/content/tutorials/{{secret:QA_SEED_PUBLISHED_TUTORIAL_ID}}",
+          "capture": {
+            "pub_id": "$.id"
+          }
+        },
+        {
+          "kind": "action",
           "op": "transform",
           "intent": "count seeded published tutorials in the bundle",
           "from_capture": "tutorials",
-          "expr": "[.[] | select(.id == \"{{secret:QA_SEED_PUBLISHED_TUTORIAL_ID}}\")] | length",
+          "expr": "[.[] | select(.id == $pid)] | length",
           "capture": {
             "bundle_pub": "$"
+          },
+          "vars": {
+            "pid": "pub_id"
           }
         },
         {
@@ -79,7 +92,7 @@
           "op": "transform",
           "intent": "count the draft-only tutorial in the bundle",
           "from_capture": "tutorials",
-          "expr": "[.[] | select(.id == \"{{secret:QA_SEED_DRAFT_TUTORIAL_ID}}\")] | length",
+          "expr": "[.[] | select(.title | startswith(\"QA draft-only tutorial\"))] | length",
           "capture": {
             "bundle_draft": "$"
           }
@@ -96,12 +109,25 @@
         },
         {
           "kind": "action",
+          "op": "api",
+          "intent": "read the seeded FAQ",
+          "method": "GET",
+          "api_path": "/api/content/faqs/{{secret:QA_SEED_FAQ_ID}}",
+          "capture": {
+            "faq_id": "$.id"
+          }
+        },
+        {
+          "kind": "action",
           "op": "transform",
           "intent": "count the seeded FAQ in the bundle",
           "from_capture": "faqs",
-          "expr": "[.[] | select(.id == \"{{secret:QA_SEED_FAQ_ID}}\")] | length",
+          "expr": "[.[] | select(.id == $fid)] | length",
           "capture": {
             "bundle_faq": "$"
+          },
+          "vars": {
+            "fid": "faq_id"
           }
         },
         {

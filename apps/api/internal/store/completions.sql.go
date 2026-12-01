@@ -53,3 +53,37 @@ func (q *Queries) InsertLearnerCompletion(ctx context.Context, arg InsertLearner
 	}
 	return result.RowsAffected(), nil
 }
+
+const listLearnerCompletions = `-- name: ListLearnerCompletions :many
+SELECT kind, tutorial_id, step_id
+FROM learner_completions
+WHERE user_id = $1
+ORDER BY completed_at, tutorial_id, step_id
+`
+
+type ListLearnerCompletionsRow struct {
+	Kind       string `json:"kind"`
+	TutorialID string `json:"tutorial_id"`
+	StepID     string `json:"step_id"`
+}
+
+// Completion exclusion read (BCW-240): reads the projection only, never event_store.
+func (q *Queries) ListLearnerCompletions(ctx context.Context, userID string) ([]ListLearnerCompletionsRow, error) {
+	rows, err := q.db.Query(ctx, listLearnerCompletions, userID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []ListLearnerCompletionsRow
+	for rows.Next() {
+		var i ListLearnerCompletionsRow
+		if err := rows.Scan(&i.Kind, &i.TutorialID, &i.StepID); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}

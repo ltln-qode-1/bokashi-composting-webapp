@@ -117,11 +117,12 @@ export function fieldName(path: string): string {
   const flat = path.replace(/\[\d+\]/g, "");
   let p = flat;
   while (p) {
-    if (names[p]) return names[p];
+    const name = names[p];
+    if (name) return name;
     const i = p.lastIndexOf(".");
     p = i < 0 ? "" : p.slice(0, i);
   }
-  return names.body;
+  return names.body ?? "";
 }
 
 export const splitList = (s: string): string[] =>

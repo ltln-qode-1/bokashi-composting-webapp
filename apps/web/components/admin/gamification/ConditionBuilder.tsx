@@ -25,7 +25,7 @@ interface Props {
 
 /** S5: edits one condition. A leaf is count, sequence or consecutive_days; all/any hold up to five leaves. */
 export function ConditionBuilder({ value, onChange, errors, path, lockedType, nested = false }: Props) {
-  const types = lockedType ? [lockedType] : nested ? LEAF_TYPES : ALL_TYPES;
+  const types: CondType[] = lockedType ? [lockedType] : nested ? LEAF_TYPES : ALL_TYPES;
   const errs = (p: string) => errors[`${path}.${p}`] ?? [];
   const patch = (p: Partial<Condition>) => onChange({ ...value, ...p });
 

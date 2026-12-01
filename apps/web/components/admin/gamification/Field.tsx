@@ -31,7 +31,8 @@ export function Field({ label, help, errors, testId, children }: FieldProps) {
   const id = useId();
   const helpId = `${id}-help`;
   const errId = `${id}-err`;
-  const hasErr = !!errors?.length;
+  const messages = errors ?? [];
+  const hasErr = messages.length > 0;
   const describedBy = [help ? helpId : "", hasErr ? errId : ""].filter(Boolean).join(" ") || undefined;
   return (
     <div className="flex flex-col gap-1.5">
@@ -46,7 +47,7 @@ export function Field({ label, help, errors, testId, children }: FieldProps) {
       )}
       {hasErr && (
         <ul id={errId} role="alert" data-testid={testId} className="m-0 list-none p-0 text-[13px] text-bk-accent-dark">
-          {errors.map((m) => (
+          {messages.map((m) => (
             <li key={m}>{m}</li>
           ))}
         </ul>

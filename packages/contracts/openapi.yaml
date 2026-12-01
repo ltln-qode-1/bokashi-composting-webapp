@@ -67,10 +67,94 @@ components:
         item: { $ref: "#/components/schemas/ProgressItemId" }
         substepsDone: { type: integer }
         completed: { type: boolean }
+    GamTotals:
+      type: object
+      required: [badgesEarned, challengesCompleted, currentStreakMax]
+      properties:
+        badgesEarned: { type: integer }
+        challengesCompleted: { type: integer }
+        currentStreakMax: { type: integer }
+    Award:
+      type: object
+      required: [id, ruleId, ruleKey, ruleKind, awardKey, rewardSnapshot, awardedAt, ruleDeleted]
+      properties:
+        id: { type: string, format: uuid }
+        ruleId: { type: string, format: uuid }
+        ruleKey: { type: string }
+        ruleKind: { type: string, enum: [badge, challenge, streak] }
+        awardKey: { type: string }
+        rewardSnapshot: { type: object, additionalProperties: true }
+        awardedAt: { type: string, format: date-time }
+        ruleDeleted: { type: boolean }
+    AwardsPage:
+      type: object
+      required: [items, nextCursor]
+      properties:
+        items:
+          type: array
+          items: { $ref: "#/components/schemas/Award" }
+        nextCursor: { type: string, nullable: true }
+    StreakRule:
+      type: object
+      required: [ruleId, ruleKey, current, longest, lastDay, accountTz, dayBasis, graceUntil, evaluatedThrough, stale, outageCoveredDays, ruleDeleted]
+      properties:
+        ruleId: { type: string, format: uuid }
+        ruleKey: { type: string }
+        current: { type: integer }
+        longest: { type: integer }
+        lastDay: { type: string, format: date, nullable: true }
+        accountTz: { type: string }
+        dayBasis: { type: string, enum: [account_tz, utc_fallback] }
+        graceUntil: { type: string, format: date-time, nullable: true }
+        evaluatedThrough: { type: string, format: date-time }
+        stale: { type: boolean }
+        outageCoveredDays: { type: integer }
+        ruleDeleted: { type: boolean }
+    StreakView:
+      type: object
+      required: [current, longest, stale, outageCoveredDays, rules]
+      properties:
+        current: { type: integer }
+        longest: { type: integer }
+        stale: { type: boolean }
+        outageCoveredDays: { type: integer }
+        rules:
+          type: array
+          items: { $ref: "#/components/schemas/StreakRule" }
+    Challenge:
+      type: object
+      required: [ruleId, ruleKey, windowStart, windowEnd, progress, target, completedAt, ruleDeleted]
+      properties:
+        ruleId: { type: string, format: uuid }
+        ruleKey: { type: string }
+        windowStart: { type: string, format: date-time }
+        windowEnd: { type: string, format: date-time }
+        progress: { type: number }
+        target: { type: number }
+        completedAt: { type: string, format: date-time, nullable: true }
+        ruleDeleted: { type: boolean }
+    ChallengeList:
+      type: object
+      required: [items]
+      properties:
+        items:
+          type: array
+          items: { $ref: "#/components/schemas/Challenge" }
     ProgressOverview:
       type: object
       required: [items, streak, badges]
+      description: >
+        completedTutorialIds, completedStepIds and totals are read from
+        learner_completions and gam_user_totals; they are absent only when the
+        database read model is unavailable.
       properties:
+        completedTutorialIds:
+          type: array
+          items: { type: string }
+        completedStepIds:
+          type: array
+          items: { type: string }
+        totals: { $ref: "#/components/schemas/GamTotals" }
         items:
           type: array
           items: { $ref: "#/components/schemas/ItemProgress" }
@@ -725,6 +809,62 @@ paths:
           content:
             application/json:
               schema: { $ref: "#/components/schemas/Error" }
+
+  /api/me/awards:
+    get:
+      tags: [progress]
+      summary: Awards earned by the current user, newest first
+      description: >
+        Read-only and never gated by a subscription or entitlement. Cursor
+        paged: pass the previous nextCursor to get the next page. An award for
+        a soft-deleted rule is still listed, with ruleDeleted=true and its
+        rewardSnapshot.
+      security: [{ session: [] }]
+      parameters:
+        - { name: limit, in: query, required: false, schema: { type: integer, minimum: 1, maximum: 100, default: 20 } }
+        - { name: cursor, in: query, required: false, schema: { type: string } }
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/AwardsPage" }
+        "400":
+          description: Invalid limit or cursor.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Error" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+
+  /api/me/streak:
+    get:
+      tags: [progress]
+      summary: Stored streak state of the current user
+      description: >
+        Read-only: never writes and never resets a streak. stale is true when a
+        rule's evaluatedThrough is more than 2 hours old; outageCoveredDays
+        counts the missed days covered by a platform outage.
+      security: [{ session: [] }]
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/StreakView" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+
+  /api/me/challenges:
+    get:
+      tags: [progress]
+      summary: Challenge progress of the current user
+      security: [{ session: [] }]
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ChallengeList" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
 
   /api/me/checkin:
     post:

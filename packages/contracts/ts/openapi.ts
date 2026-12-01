@@ -480,6 +480,129 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/me/awards": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Awards earned by the current user, newest first */
+        get: {
+            parameters: {
+                query?: {
+                    limit?: number;
+                    cursor?: string;
+                };
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["AwardsPage"];
+                    };
+                };
+                /** @description Invalid limit or cursor. */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                401: components["responses"]["Unauthorized"];
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/me/streak": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Stored streak state of the current user */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["StreakView"];
+                    };
+                };
+                401: components["responses"]["Unauthorized"];
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/me/challenges": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Challenge progress of the current user */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ChallengeList"];
+                    };
+                };
+                401: components["responses"]["Unauthorized"];
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/me/checkin": {
         parameters: {
             query?: never;
@@ -1425,7 +1548,79 @@ export interface components {
             substepsDone: number;
             completed: boolean;
         };
+        GamTotals: {
+            badgesEarned: number;
+            challengesCompleted: number;
+            currentStreakMax: number;
+        };
+        Award: {
+            /** Format: uuid */
+            id: string;
+            /** Format: uuid */
+            ruleId: string;
+            ruleKey: string;
+            /** @enum {string} */
+            ruleKind: "badge" | "challenge" | "streak";
+            awardKey: string;
+            rewardSnapshot: {
+                [key: string]: unknown;
+            };
+            /** Format: date-time */
+            awardedAt: string;
+            ruleDeleted: boolean;
+        };
+        AwardsPage: {
+            items: components["schemas"]["Award"][];
+            nextCursor: string | null;
+        };
+        StreakRule: {
+            /** Format: uuid */
+            ruleId: string;
+            ruleKey: string;
+            current: number;
+            longest: number;
+            /** Format: date */
+            lastDay: string | null;
+            accountTz: string;
+            /** @enum {string} */
+            dayBasis: "account_tz" | "utc_fallback";
+            /** Format: date-time */
+            graceUntil: string | null;
+            /** Format: date-time */
+            evaluatedThrough: string;
+            stale: boolean;
+            outageCoveredDays: number;
+            ruleDeleted: boolean;
+        };
+        StreakView: {
+            current: number;
+            longest: number;
+            stale: boolean;
+            outageCoveredDays: number;
+            rules: components["schemas"]["StreakRule"][];
+        };
+        Challenge: {
+            /** Format: uuid */
+            ruleId: string;
+            ruleKey: string;
+            /** Format: date-time */
+            windowStart: string;
+            /** Format: date-time */
+            windowEnd: string;
+            progress: number;
+            target: number;
+            /** Format: date-time */
+            completedAt: string | null;
+            ruleDeleted: boolean;
+        };
+        ChallengeList: {
+            items: components["schemas"]["Challenge"][];
+        };
+        /** @description completedTutorialIds, completedStepIds and totals are read from learner_completions and gam_user_totals; they are absent only when the database read model is unavailable. */
         ProgressOverview: {
+            completedTutorialIds?: string[];
+            completedStepIds?: string[];
+            totals?: components["schemas"]["GamTotals"];
             items: components["schemas"]["ItemProgress"][];
             streak: {
                 current: number;

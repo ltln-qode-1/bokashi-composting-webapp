@@ -21,6 +21,7 @@ import (
 
 	"github.com/ltln/bokashi-composting-webapp/apps/api/internal/app"
 	"github.com/ltln/bokashi-composting-webapp/apps/api/internal/auth"
+	"github.com/ltln/bokashi-composting-webapp/apps/api/internal/learner"
 	"github.com/ltln/bokashi-composting-webapp/apps/api/internal/store"
 )
 
@@ -76,6 +77,9 @@ type Handler struct {
 	Store Querier // nil means no database: answer 503
 	Log   *slog.Logger
 	Now   func() time.Time
+	// Learner adds the completion and totals read model to the overview;
+	// nil leaves those fields out.
+	Learner *learner.Reader
 }
 
 // ItemProgress is one entry of the progress response.
@@ -103,6 +107,8 @@ type Overview struct {
 	Items  []ItemProgress `json:"items"`
 	Streak Streak         `json:"streak"`
 	Badges []EarnedBadge  `json:"badges"`
+	// Summary is embedded so its fields sit at the top level of the response.
+	*learner.Summary
 }
 
 // Register mounts the progress routes on r, which is the /api sub-router.
@@ -110,6 +116,9 @@ func Register(r chi.Router, d *app.Deps) {
 	h := &Handler{Log: d.Logger, Now: time.Now}
 	if d.Queries != nil {
 		h.Store = d.Queries
+	}
+	if d.DB != nil {
+		h.Learner = &learner.Reader{DB: d.DB}
 	}
 	if h.Log == nil {
 		h.Log = slog.Default()
@@ -297,6 +306,13 @@ func (h *Handler) overview(ctx context.Context, id uuid.UUID) (Overview, error) 
 		Items:  make([]ItemProgress, 0, len(rows)),
 		Streak: ComputeStreak(days, dayOf(h.now())),
 		Badges: make([]EarnedBadge, 0, len(badges)),
+	}
+	if h.Learner != nil {
+		sum, err := h.Learner.Summary(ctx, id.String())
+		if err != nil {
+			return Overview{}, err
+		}
+		ov.Summary = &sum
 	}
 	for _, row := range rows {
 		ov.Items = append(ov.Items, ItemProgress{

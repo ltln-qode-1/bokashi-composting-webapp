@@ -6,6 +6,7 @@
 //	api migrate down    roll back the latest migration
 //	api migrate status  print migration status
 //	api qa-mint EMAIL   print a new session id for a qa+* user (QA sign-in)
+//	api qa-seed EMAIL   make a qa+* user an admin (QA seed)
 package main
 
 import (
@@ -63,8 +64,10 @@ func main() {
 		err = migrate(ctx, cfg, log, args)
 	case "qa-mint":
 		err = qaMint(ctx, cfg, os.Stdout, args)
+	case "qa-seed":
+		err = qaSeed(ctx, cfg, os.Stdout, args)
 	default:
-		err = fmt.Errorf("unknown command %q (want serve | migrate | qa-mint)", cmd)
+		err = fmt.Errorf("unknown command %q (want serve | migrate | qa-mint | qa-seed)", cmd)
 	}
 	if err != nil {
 		log.Error("fatal", "cmd", cmd, "err", err)

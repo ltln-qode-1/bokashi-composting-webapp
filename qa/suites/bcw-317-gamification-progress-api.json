@@ -56,7 +56,7 @@
           "method": "PUT",
           "api_path": "/api/me/progress/setup_2",
           "body": {
-            "substepsDone": 3
+            "substepsDone": 4
           },
           "capture": {
             "done_2": "$.completed"
@@ -108,7 +108,17 @@
           "method": "GET",
           "api_path": "/api/me/progress",
           "capture": {
-            "bin_ready": "$.badges[?(@.badge=='bin_ready')].badge"
+            "bin_ready_list": "$.badges"
+          }
+        },
+        {
+          "kind": "action",
+          "op": "transform",
+          "intent": "pick the bin_ready badge",
+          "from_capture": "bin_ready_list",
+          "expr": "[.[] | select(.badge == \"bin_ready\") | .badge] | first",
+          "capture": {
+            "bin_ready": "$"
           }
         },
         {
@@ -162,8 +172,18 @@
           "method": "GET",
           "api_path": "/api/me/progress",
           "capture": {
-            "first": "$.badges[?(@.badge=='first_checkin')].badge",
-            "stored_today": "$.streak.checkedInToday"
+            "stored_today": "$.streak.checkedInToday",
+            "first_list": "$.badges"
+          }
+        },
+        {
+          "kind": "action",
+          "op": "transform",
+          "intent": "pick the first_checkin badge",
+          "from_capture": "first_list",
+          "expr": "[.[] | select(.badge == \"first_checkin\") | .badge] | first",
+          "capture": {
+            "first": "$"
           }
         },
         {

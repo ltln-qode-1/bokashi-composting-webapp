@@ -45,10 +45,20 @@
             "acceptAll": true
           },
           "capture": {
-            "count": "$.consents.length"
+            "count_list": "$.consents"
           },
           "headers": {
             "Origin": "{{secret:QA_BASE_URL}}"
+          }
+        },
+        {
+          "kind": "action",
+          "op": "transform",
+          "intent": "count the listed purposes",
+          "from_capture": "count_list",
+          "expr": "length",
+          "capture": {
+            "count": "$"
           }
         },
         {
@@ -124,10 +134,20 @@
             "rejectAll": true
           },
           "capture": {
-            "count": "$.consents.length"
+            "count_list": "$.consents"
           },
           "headers": {
             "Origin": "{{secret:QA_BASE_URL}}"
+          }
+        },
+        {
+          "kind": "action",
+          "op": "transform",
+          "intent": "count the listed purposes",
+          "from_capture": "count_list",
+          "expr": "length",
+          "capture": {
+            "count": "$"
           }
         },
         {

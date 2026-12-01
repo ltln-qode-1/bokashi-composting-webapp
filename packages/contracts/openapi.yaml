@@ -54,6 +54,23 @@ components:
       required: [error]
       properties:
         error: { type: string }
+    ConfigBundle:
+      type: object
+      required: [version, schemaVersion, minClientVersion, content]
+      properties:
+        version: { type: integer, minimum: 1 }
+        schemaVersion: { type: integer, minimum: 1 }
+        minClientVersion: { type: string, example: 1.0.0 }
+        content:
+          type: object
+          additionalProperties: true
+          description: The stored bundle body, verbatim.
+    ClientTooOld:
+      type: object
+      required: [error, minClientVersion]
+      properties:
+        error: { type: string, enum: [client_too_old] }
+        minClientVersion: { type: string }
     ProgressItemId:
       type: string
       enum: [setup_1, setup_2, setup_3, faq_1, faq_2, faq_3, faq_4, faq_5]
@@ -1049,6 +1066,64 @@ paths:
           description: Store or rule-worker intake database unavailable.
           headers:
             Retry-After: { schema: { type: integer } }
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Error" }
+
+  /api/config/bundle:
+    get:
+      tags: [config]
+      summary: The live client content bundle (ETag, schemaVersion, minClientVersion)
+      description: >
+        Public. Strong ETag over the response body; a matching If-None-Match
+        gets 304. A client below minClientVersion gets 426 and must keep its
+        last activated bundle plus in-app defaults. One fetch per client
+        address per polling floor (BUNDLE_POLL_FLOOR, default 1h); faster
+        polling gets 429 with Retry-After. When the live version cannot be
+        loaded the last activated version is served with X-Config-Source:
+        last-activated and Cache-Control: no-cache.
+      parameters:
+        - name: X-Client-Version
+          in: header
+          required: true
+          description: Dotted numeric client version (1, 1.2 or 1.2.3). The clientVersion query parameter is an alternative.
+          schema: { type: string, example: 1.4.0 }
+        - name: If-None-Match
+          in: header
+          required: false
+          schema: { type: string }
+      responses:
+        "200":
+          description: The bundle.
+          headers:
+            ETag: { schema: { type: string }, description: Strong validator, a quoted SHA-256. }
+            X-Config-Source:
+              schema: { type: string, enum: [live, last-activated] }
+            Cache-Control: { schema: { type: string } }
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ConfigBundle" }
+        "304":
+          description: Unchanged since If-None-Match.
+        "400":
+          description: Missing or malformed client version.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Error" }
+        "426":
+          description: Client is below minClientVersion.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ClientTooOld" }
+        "429":
+          description: Polling faster than the floor.
+          headers:
+            Retry-After: { schema: { type: integer }, description: Seconds until the next allowed fetch. }
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Error" }
+        "503":
+          description: Neither a live nor a last activated version could be loaded.
           content:
             application/json:
               schema: { $ref: "#/components/schemas/Error" }

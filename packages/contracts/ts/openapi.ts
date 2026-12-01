@@ -813,6 +813,95 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/config/bundle": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The live client content bundle (ETag, schemaVersion, minClientVersion) */
+        get: {
+            parameters: {
+                query?: never;
+                header: {
+                    /** @description Dotted numeric client version (1, 1.2 or 1.2.3). The clientVersion query parameter is an alternative. */
+                    "X-Client-Version": string;
+                    "If-None-Match"?: string;
+                };
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description The bundle. */
+                200: {
+                    headers: {
+                        /** @description Strong validator, a quoted SHA-256. */
+                        ETag?: string;
+                        "X-Config-Source"?: "live" | "last-activated";
+                        "Cache-Control"?: string;
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ConfigBundle"];
+                    };
+                };
+                /** @description Unchanged since If-None-Match. */
+                304: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description Missing or malformed client version. */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description Client is below minClientVersion. */
+                426: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ClientTooOld"];
+                    };
+                };
+                /** @description Polling faster than the floor. */
+                429: {
+                    headers: {
+                        /** @description Seconds until the next allowed fetch. */
+                        "Retry-After"?: number;
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description Neither a live nor a last activated version could be loaded. */
+                503: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/admin/overview": {
         parameters: {
             query?: never;
@@ -1958,6 +2047,20 @@ export interface components {
     schemas: {
         Error: {
             error: string;
+        };
+        ConfigBundle: {
+            version: number;
+            schemaVersion: number;
+            minClientVersion: string;
+            /** @description The stored bundle body, verbatim. */
+            content: {
+                [key: string]: unknown;
+            };
+        };
+        ClientTooOld: {
+            /** @enum {string} */
+            error: "client_too_old";
+            minClientVersion: string;
         };
         /** @enum {string} */
         ProgressItemId: "setup_1" | "setup_2" | "setup_3" | "faq_1" | "faq_2" | "faq_3" | "faq_4" | "faq_5";

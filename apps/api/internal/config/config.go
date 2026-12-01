@@ -7,6 +7,7 @@ import (
 	"log/slog"
 	"os"
 	"strings"
+	"time"
 )
 
 // Config is the process configuration. Fields that a milestone has not
@@ -29,6 +30,9 @@ type Config struct {
 
 	// SchedulerTZ is the zone the in-process jobs bucket days in.
 	SchedulerTZ string // SCHEDULER_TZ, default UTC
+
+	// BundlePollFloor is the minimum gap between two bundle fetches per client.
+	BundlePollFloor time.Duration // BUNDLE_POLL_FLOOR, default 1h
 }
 
 // Load reads Config from the environment.
@@ -44,6 +48,10 @@ func Load() (Config, error) {
 		UserHashSecret:       os.Getenv("USER_HASH_SECRET"),
 		ConsentPolicyVersion: getenv("CONSENT_POLICY_VERSION", "v1"),
 		SchedulerTZ:          getenv("SCHEDULER_TZ", "UTC"),
+	}
+	c.BundlePollFloor = time.Hour
+	if d, err := time.ParseDuration(getenv("BUNDLE_POLL_FLOOR", "1h")); err == nil && d > 0 {
+		c.BundlePollFloor = d
 	}
 	if err := c.LogLevel.UnmarshalText([]byte(getenv("LOG_LEVEL", "info"))); err != nil {
 		return Config{}, fmt.Errorf("LOG_LEVEL: %w", err)

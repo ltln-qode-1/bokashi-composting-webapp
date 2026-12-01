@@ -74,6 +74,18 @@ components:
         body: { type: string }
         tagIds: { type: array, items: { type: string } }
         relatedTutorialIds: { type: array, items: { type: string } }
+    ContentPublishRequest:
+      type: object
+      properties:
+        versionId: { type: integer, minimum: 1, description: "Version number; the latest version when omitted." }
+    ContentPublishResult:
+      type: object
+      required: [slug, id, versionId, status]
+      properties:
+        slug: { type: string, enum: [tutorials, faqs] }
+        id: { type: string }
+        versionId: { type: integer }
+        status: { type: string, enum: [published, draft, approved] }
     ContentBundle:
       type: object
       required: [tutorials, faqs]
@@ -1418,6 +1430,108 @@ paths:
           content:
             application/json:
               schema: { $ref: "#/components/schemas/Error" }
+
+  /api/content-admin/{slug}/{id}/publish:
+    post:
+      tags: [admin]
+      summary: Publish a version of a tutorial or FAQ
+      description: >
+        Needs a publisher-level role and an approval of the exact version. The draft is validated again and, for a tutorial, its prerequisite ids must not form a cycle with the live tutorials. In one transaction the live version changes, content_publication and audit rows are written and a content bundle rebuild is enqueued on the Postgres queue. versionId defaults to the latest version.
+      security: [{ session: [] }]
+      parameters:
+        - { name: slug, in: path, required: true, schema: { type: string, enum: [tutorials, faqs] } }
+        - { name: id, in: path, required: true, schema: { type: string } }
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/ContentPublishRequest" }
+      responses:
+        "200":
+          description: The published version.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ContentPublishResult" }
+        "404":
+          description: Unknown collection or document.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Error" }
+        "409":
+          description: approval_required, or the version is already live.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Error" }
+        "422":
+          description: validation_failed; the live document is unchanged.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Error" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+
+  /api/content-admin/{slug}/{id}/unpublish:
+    post:
+      tags: [admin]
+      summary: Take the live version off the site
+      description: >
+        Sets the live version back to draft and keeps every version. A rebuild is enqueued. 409 when nothing is live.
+      security: [{ session: [] }]
+      parameters:
+        - { name: slug, in: path, required: true, schema: { type: string, enum: [tutorials, faqs] } }
+        - { name: id, in: path, required: true, schema: { type: string } }
+      responses:
+        "200":
+          description: The version that was taken down.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ContentPublishResult" }
+        "404":
+          description: Unknown collection or document.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Error" }
+        "409":
+          description: Nothing is published.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Error" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+
+  /api/content-admin/{slug}/{id}/approve:
+    post:
+      tags: [admin]
+      summary: Approve a version for publishing
+      description: >
+        Records the caller's approval of one version; a publish of that version then succeeds. versionId defaults to the latest version.
+      security: [{ session: [] }]
+      parameters:
+        - { name: slug, in: path, required: true, schema: { type: string, enum: [tutorials, faqs] } }
+        - { name: id, in: path, required: true, schema: { type: string } }
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/ContentPublishRequest" }
+      responses:
+        "200":
+          description: The approved version.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ContentPublishResult" }
+        "404":
+          description: Unknown collection or document.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Error" }
+        "422":
+          description: validation_failed.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Error" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
 
   /api/config/bundle:
     get:

@@ -81,3 +81,23 @@ func TestValidateIDList(t *testing.T) {
 		t.Errorf("got %v", err)
 	}
 }
+
+func TestPrerequisiteCycle(t *testing.T) {
+	live := map[string][]string{"tut_b": {"tut_c"}, "tut_c": {"tut_a"}, "tut_d": {"tut_b"}}
+	if got := PrerequisiteCycle("tut_a", []string{"tut_b"}, live); len(got) != 4 || got[0] != "tut_a" || got[3] != "tut_a" {
+		t.Errorf("cycle = %v", got)
+	}
+	if got := PrerequisiteCycle("tut_a", []string{"tut_d"}, live); got == nil {
+		t.Error("indirect cycle through tut_d missed")
+	}
+	if got := PrerequisiteCycle("tut_a", []string{"tut_z"}, live); got != nil {
+		t.Errorf("no cycle expected, got %v", got)
+	}
+	if got := PrerequisiteCycle("tut_a", nil, live); got != nil {
+		t.Errorf("no prerequisites, got %v", got)
+	}
+	diamond := map[string][]string{"tut_b": {"tut_d"}, "tut_c": {"tut_d"}}
+	if got := PrerequisiteCycle("tut_a", []string{"tut_b", "tut_c"}, diamond); got != nil {
+		t.Errorf("diamond is not a cycle, got %v", got)
+	}
+}

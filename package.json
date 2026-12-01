@@ -12,6 +12,11 @@
     "test": "turbo run test",
     "gen": "pnpm --filter @bokashi/contracts gen"
   },
+  "pnpm": {
+    "overrides": {
+      "undici": "7.30.2"
+    }
+  },
   "devDependencies": {
     "turbo": "2.11.11"
   }

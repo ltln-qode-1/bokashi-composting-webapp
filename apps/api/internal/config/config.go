@@ -23,19 +23,23 @@ type Config struct {
 	OAuthRedirectURL   string // OAUTH_REDIRECT_URL
 	SessionSecret      string // SESSION_SECRET
 	UserHashSecret     string // USER_HASH_SECRET
+
+	// ConsentPolicyVersion is the privacy policy version a consent PUT must name.
+	ConsentPolicyVersion string // CONSENT_POLICY_VERSION, default v1
 }
 
 // Load reads Config from the environment.
 func Load() (Config, error) {
 	c := Config{
-		Port:               getenv("PORT", "8080"),
-		DatabaseURL:        os.Getenv("DATABASE_URL"),
-		AppOrigin:          getenv("APP_ORIGIN", "http://localhost:3000"),
-		GoogleClientID:     os.Getenv("GOOGLE_CLIENT_ID"),
-		GoogleClientSecret: os.Getenv("GOOGLE_CLIENT_SECRET"),
-		OAuthRedirectURL:   os.Getenv("OAUTH_REDIRECT_URL"),
-		SessionSecret:      os.Getenv("SESSION_SECRET"),
-		UserHashSecret:     os.Getenv("USER_HASH_SECRET"),
+		Port:                 getenv("PORT", "8080"),
+		DatabaseURL:          os.Getenv("DATABASE_URL"),
+		AppOrigin:            getenv("APP_ORIGIN", "http://localhost:3000"),
+		GoogleClientID:       os.Getenv("GOOGLE_CLIENT_ID"),
+		GoogleClientSecret:   os.Getenv("GOOGLE_CLIENT_SECRET"),
+		OAuthRedirectURL:     os.Getenv("OAUTH_REDIRECT_URL"),
+		SessionSecret:        os.Getenv("SESSION_SECRET"),
+		UserHashSecret:       os.Getenv("USER_HASH_SECRET"),
+		ConsentPolicyVersion: getenv("CONSENT_POLICY_VERSION", "v1"),
 	}
 	if err := c.LogLevel.UnmarshalText([]byte(getenv("LOG_LEVEL", "info"))); err != nil {
 		return Config{}, fmt.Errorf("LOG_LEVEL: %w", err)

@@ -11,6 +11,7 @@ servers:
   - url: /
 tags:
   - name: auth
+  - name: consent
   - name: events
   - name: admin
   - name: ops
@@ -88,6 +89,46 @@ components:
             properties:
               badge: { $ref: "#/components/schemas/BadgeId" }
               earnedAt: { type: string, format: date-time }
+    ConsentPurpose:
+      type: string
+      enum: [analytics, personalization, marketing_email, marketing_push]
+    ConsentDecision:
+      type: string
+      enum: [granted, rejected, withdrawn]
+    ConsentState:
+      type: object
+      required: [policyVersion, consents]
+      description: Only purposes with a recorded decision are listed.
+      properties:
+        policyVersion: { type: string }
+        consents:
+          type: array
+          items:
+            type: object
+            required: [purpose, decision, policyVersion, updatedAt]
+            properties:
+              purpose: { $ref: "#/components/schemas/ConsentPurpose" }
+              decision: { $ref: "#/components/schemas/ConsentDecision" }
+              policyVersion: { type: string }
+              updatedAt: { type: string, format: date-time }
+    ConsentUpdate:
+      type: object
+      required: [policyVersion]
+      description: Give exactly one of acceptAll, rejectAll or decisions.
+      properties:
+        policyVersion: { type: string, minLength: 1 }
+        source: { type: string, enum: [onboarding, settings, banner, api], description: Defaults to api. }
+        acceptAll: { type: boolean }
+        rejectAll: { type: boolean }
+        decisions:
+          type: object
+          minProperties: 1
+          additionalProperties: false
+          properties:
+            analytics: { $ref: "#/components/schemas/ConsentDecision" }
+            personalization: { $ref: "#/components/schemas/ConsentDecision" }
+            marketing_email: { $ref: "#/components/schemas/ConsentDecision" }
+            marketing_push: { $ref: "#/components/schemas/ConsentDecision" }
     EventType:
       type: string
       enum: [page_view, switch_tab, view_3d_step, click_faq_3d, step_complete, faq_complete, checkin, badge_earned, recommendation_shown, recommendation_clicked]
@@ -378,6 +419,50 @@ paths:
             application/json:
               schema: { $ref: "#/components/schemas/Me" }
         "401": { $ref: "#/components/responses/Unauthorized" }
+
+  /api/me/consent:
+    get:
+      tags: [consent]
+      summary: Current consent decisions of the signed-in user
+      security: [{ session: [] }]
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ConsentState" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+    put:
+      tags: [consent]
+      summary: Accept all, reject all, or set per-purpose consent decisions
+      description: >
+        One transaction per call. Each purpose whose decision or policy version
+        changes appends one consent_event row and upserts consent_current;
+        purposes that already hold the decision write nothing, so a repeat PUT
+        is a no-op. Returns the resulting state.
+      security: [{ session: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/ConsentUpdate" }
+      responses:
+        "200":
+          description: Resulting consent state
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ConsentState" }
+        "400":
+          description: Malformed body, unknown purpose or decision, or not exactly one of acceptAll, rejectAll, decisions.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Error" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "409":
+          description: policyVersion is not the current policy version (error is policy_version_mismatch).
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Error" }
 
   /api/me/progress:
     get:

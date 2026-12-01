@@ -192,6 +192,92 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/me/consent": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Current consent decisions of the signed-in user */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ConsentState"];
+                    };
+                };
+                401: components["responses"]["Unauthorized"];
+            };
+        };
+        /**
+         * Accept all, reject all, or set per-purpose consent decisions
+         * @description One transaction per call. Each purpose whose decision or policy version
+         *     changes appends one consent_event row and upserts consent_current;
+         *     purposes that already hold the decision write nothing, so a repeat PUT
+         *     is a no-op. Returns the resulting state.
+         */
+        put: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["ConsentUpdate"];
+                };
+            };
+            responses: {
+                /** @description Resulting consent state */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ConsentState"];
+                    };
+                };
+                /** @description Malformed body, unknown purpose or decision, or not exactly one of acceptAll, rejectAll, decisions. */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                401: components["responses"]["Unauthorized"];
+                /** @description policyVersion is not the current policy version (error is policy_version_mismatch). */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+            };
+        };
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/me/progress": {
         parameters: {
             query?: never;
@@ -903,6 +989,38 @@ export interface components {
                 /** Format: date-time */
                 earnedAt: string;
             }[];
+        };
+        /** @enum {string} */
+        ConsentPurpose: "analytics" | "personalization" | "marketing_email" | "marketing_push";
+        /** @enum {string} */
+        ConsentDecision: "granted" | "rejected" | "withdrawn";
+        /** @description Only purposes with a recorded decision are listed. */
+        ConsentState: {
+            policyVersion: string;
+            consents: {
+                purpose: components["schemas"]["ConsentPurpose"];
+                decision: components["schemas"]["ConsentDecision"];
+                policyVersion: string;
+                /** Format: date-time */
+                updatedAt: string;
+            }[];
+        };
+        /** @description Give exactly one of acceptAll, rejectAll or decisions. */
+        ConsentUpdate: {
+            policyVersion: string;
+            /**
+             * @description Defaults to api.
+             * @enum {string}
+             */
+            source?: "onboarding" | "settings" | "banner" | "api";
+            acceptAll?: boolean;
+            rejectAll?: boolean;
+            decisions?: {
+                analytics?: components["schemas"]["ConsentDecision"];
+                personalization?: components["schemas"]["ConsentDecision"];
+                marketing_email?: components["schemas"]["ConsentDecision"];
+                marketing_push?: components["schemas"]["ConsentDecision"];
+            };
         };
         /** @enum {string} */
         EventType: "page_view" | "switch_tab" | "view_3d_step" | "click_faq_3d" | "step_complete" | "faq_complete" | "checkin" | "badge_earned" | "recommendation_shown" | "recommendation_clicked";

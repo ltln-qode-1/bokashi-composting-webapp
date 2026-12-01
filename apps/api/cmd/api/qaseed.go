@@ -18,7 +18,7 @@ import (
 
 // qaSeed makes the QA user an admin so signed-in scenarios can reach /api/admin/*.
 // Like qaMint it is a command-line entry point and only accepts qa+* identities.
-// It also seeds learner content: a published tutorial, a draft-only tutorial, a
+// It also seeds learner content: a published tutorial, two draft-only tutorials (one to publish, one to schedule), a
 // published FAQ related to the tutorial, and a built "en" bundle of everything
 // published. It prints one JSON object of ids for QA_SEED_CMD.
 func qaSeed(ctx context.Context, cfg config.Config, out io.Writer, args []string) error {
@@ -69,11 +69,12 @@ func seedContent(ctx context.Context, pool *pgxpool.Pool) (map[string]string, er
 		return nil, err
 	}
 	n := hex.EncodeToString(raw)
-	pubTut, draftTut, faq := "tut_qa_pub_"+n, "tut_qa_draft_"+n, "faq_qa_"+n
+	pubTut, draftTut, schedTut, faq := "tut_qa_pub_"+n, "tut_qa_draft_"+n, "tut_qa_sched_"+n, "faq_qa_"+n
 
 	for _, t := range []struct{ id, status, title string }{
 		{pubTut, "published", "QA published tutorial " + n},
 		{draftTut, "draft", "QA draft-only tutorial " + n},
+		{schedTut, "draft", "QA schedule-only tutorial " + n},
 	} {
 		published := "NULL"
 		if t.status == "published" {
@@ -115,6 +116,7 @@ func seedContent(ctx context.Context, pool *pgxpool.Pool) (map[string]string, er
 	return map[string]string{
 		"published_tutorial_id": pubTut,
 		"draft_tutorial_id":     draftTut,
+		"schedule_tutorial_id":  schedTut,
 		"faq_id":                faq,
 		"bundle_checksum":       built.Checksum,
 	}, nil

@@ -15,6 +15,8 @@ importers:
         specifier: 2.11.11
         version: 2.11.11
 
+  apps/api: {}
+
   apps/web:
     dependencies:
       '@bokashi/contracts':

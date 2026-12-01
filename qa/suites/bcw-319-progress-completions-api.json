@@ -1,0 +1,154 @@
+{
+  "_about": "Epic BCW-85 shipped back-end completion read models with no screen of its own; this API-level suite drives the learner progress endpoints that feed them: recording sub-steps for two independent items and reading each back from the overview.",
+  "schema_version": "1.1.0",
+  "run_id": "bcw-319-progress-completions-api",
+  "config": {
+    "base_url": "http://localhost:3000",
+    "parallelism": 1,
+    "video": "fail",
+    "default_timeout_ms": 15000
+  },
+  "namespace": {
+    "run_id": "bcw-319-progress-completions-api",
+    "email": "qa+bcw-319-progress-completions-api@example.com",
+    "tag": "QA RUN bcw-319-progress-completions-api"
+  },
+  "scenarios": [
+    {
+      "name": "Recording FAQ sub-steps is stored and reported by the overview",
+      "tags": [
+        "progress",
+        "api",
+        "happy-path"
+      ],
+      "session": true,
+      "steps": [
+        {
+          "kind": "action",
+          "op": "api",
+          "intent": "record sub-steps of faq_2",
+          "method": "PUT",
+          "api_path": "/api/me/progress/faq_2",
+          "status": 200,
+          "body": {
+            "substepsDone": 2
+          },
+          "capture": {
+            "it": "$.item",
+            "done": "$.substepsDone"
+          }
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "the server echoes the item",
+          "expected": {
+            "kind": "capture_equals",
+            "capture_name": "it",
+            "value": "faq_2"
+          }
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "the server stored the sub-step count",
+          "expected": {
+            "kind": "capture_equals",
+            "capture_name": "done",
+            "value": "2"
+          }
+        },
+        {
+          "kind": "action",
+          "op": "api",
+          "intent": "read the overview back",
+          "method": "GET",
+          "api_path": "/api/me/progress",
+          "status": 200,
+          "capture": {
+            "ov": "$.items[?(@.item=='faq_2')].substepsDone"
+          }
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "the overview reports the stored sub-steps",
+          "expected": {
+            "kind": "capture_equals",
+            "capture_name": "ov",
+            "value": "2"
+          }
+        }
+      ],
+      "teardown": []
+    },
+    {
+      "name": "A second item keeps its own sub-step count",
+      "tags": [
+        "progress",
+        "api",
+        "happy-path"
+      ],
+      "session": true,
+      "steps": [
+        {
+          "kind": "action",
+          "op": "api",
+          "intent": "record sub-steps of faq_3",
+          "method": "PUT",
+          "api_path": "/api/me/progress/faq_3",
+          "status": 200,
+          "body": {
+            "substepsDone": 1
+          },
+          "capture": {
+            "it": "$.item",
+            "done": "$.substepsDone"
+          }
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "the server echoes the item",
+          "expected": {
+            "kind": "capture_equals",
+            "capture_name": "it",
+            "value": "faq_3"
+          }
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "the server stored the sub-step count",
+          "expected": {
+            "kind": "capture_equals",
+            "capture_name": "done",
+            "value": "1"
+          }
+        },
+        {
+          "kind": "action",
+          "op": "api",
+          "intent": "read the overview back",
+          "method": "GET",
+          "api_path": "/api/me/progress",
+          "status": 200,
+          "capture": {
+            "ov": "$.items[?(@.item=='faq_3')].substepsDone"
+          }
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "the overview reports the stored sub-steps",
+          "expected": {
+            "kind": "capture_equals",
+            "capture_name": "ov",
+            "value": "1"
+          }
+        }
+      ],
+      "teardown": []
+    }
+  ]
+}

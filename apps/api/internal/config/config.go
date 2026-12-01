@@ -54,6 +54,9 @@ type Config struct {
 	SegmentDailyHour   int // SEGMENT_DAILY_AT (HH:MM, UTC), default 03:30
 	SegmentDailyMinute int
 
+	// InternalServiceToken is the bearer token of service-to-service routes
+	// under /internal. Empty disables them: every request gets 401.
+	InternalServiceToken string // INTERNAL_SERVICE_TOKEN, no default
 	// RollupHealthEvery is how often the rollup health check runs.
 	RollupHealthEvery time.Duration // ROLLUP_HEALTH_CHECK_INTERVAL, default 5m
 	// RollupHealthExpected is how often each rollup job should succeed.
@@ -81,6 +84,7 @@ func Load() (Config, error) {
 		UserHashSecret:       os.Getenv("USER_HASH_SECRET"),
 		ConsentPolicyVersion: getenv("CONSENT_POLICY_VERSION", "v1"),
 		SchedulerTZ:          getenv("SCHEDULER_TZ", "UTC"),
+		InternalServiceToken: os.Getenv("INTERNAL_SERVICE_TOKEN"),
 	}
 	c.BundlePollFloor = time.Hour
 	if d, err := time.ParseDuration(getenv("BUNDLE_POLL_FLOOR", "1h")); err == nil && d > 0 {

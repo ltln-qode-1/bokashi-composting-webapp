@@ -71,7 +71,7 @@ func TestApplyKeepsRemindersWhenGranted(t *testing.T) {
 	st := &fakeState{decision: "granted", pending: 2}
 	cl := &countingCleaner{}
 	res, err := Apply(context.Background(), st, cl, "u")
-	if err != nil || !res.Promotable || res.Cancelled != 0 || st.pending != 2 || cl.calls != 0 {
+	if err != nil || !res.Promotable || res.Cancelled != 0 || st.pending != 2 || cl.calls != 1 {
 		t.Fatalf("Apply = %+v pending=%d calls=%d err=%v", res, st.pending, cl.calls, err)
 	}
 }

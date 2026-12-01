@@ -23,6 +23,7 @@ import (
 	"github.com/ltln/bokashi-composting-webapp/apps/api/internal/learner"
 	"github.com/ltln/bokashi-composting-webapp/apps/api/internal/recommendations"
 	"github.com/ltln/bokashi-composting-webapp/apps/api/internal/reminders"
+	"github.com/ltln/bokashi-composting-webapp/apps/api/internal/segmentdaily"
 	"github.com/ltln/bokashi-composting-webapp/apps/api/internal/rolluphealth"
 	"github.com/ltln/bokashi-composting-webapp/apps/api/internal/streakclose"
 	"github.com/ltln/bokashi-composting-webapp/apps/api/internal/users"
@@ -62,6 +63,8 @@ func NewRouter(d *app.Deps) http.Handler {
 		gamification.RegisterAdmin(api, d)
 		rolluphealth.Register(api, d)
 	})
+
+	segmentdaily.RegisterInternal(r, d)
 
 	r.NotFound(func(w http.ResponseWriter, _ *http.Request) {
 		w.Header().Set("Content-Type", "application/json")

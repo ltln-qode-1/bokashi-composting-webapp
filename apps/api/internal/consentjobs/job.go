@@ -63,24 +63,26 @@ func Promotable(ctx context.Context, q StateQueries, userID string) (bool, error
 	return consent.Allowed(ctx, q, userID, "marketing_push")
 }
 
-// Apply reads the current state of userID and, when promotion is not allowed,
-// cancels the pending reminders and clears the audience rows. It is idempotent.
+// Apply reads the current state of userID, cancels the pending promotional
+// reminders when promotion is not allowed, and always runs the audience
+// cleaner: it gates itself on the consent it owns (segment rows depend on the
+// analytics purpose, not on marketing_push). A cleaner failure fails the job so
+// the worker retries it. It is idempotent.
 func Apply(ctx context.Context, q StateQueries, cleaner AudienceCleaner, userID string) (Result, error) {
 	ok, err := Promotable(ctx, q, userID)
 	if err != nil {
 		return Result{}, err
 	}
-	if ok {
-		return Result{Promotable: true}, nil
-	}
-	n, err := q.CancelPromotionalReminders(ctx, userID)
-	if err != nil {
-		return Result{}, err
+	var n int64
+	if !ok {
+		if n, err = q.CancelPromotionalReminders(ctx, userID); err != nil {
+			return Result{}, err
+		}
 	}
 	if err := cleaner.DeleteAudienceRows(ctx, userID); err != nil {
 		return Result{}, err
 	}
-	return Result{Cancelled: n}, nil
+	return Result{Promotable: ok, Cancelled: n}, nil
 }
 
 // Worker drains consent_side_effect_job.

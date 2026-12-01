@@ -1,0 +1,209 @@
+{
+  "_about": "Epic BCW-63 left no card text in the repo and shipped no suite. Closest reachable surface is the consent-gated recommendation slate (GET /api/me/recommendations) with consent set through PUT /api/me/consent; asserts only API-visible outcomes. Distinct namespace bcw-326.",
+  "schema_version": "1.1.0",
+  "run_id": "bcw-326-recommendation-consent-api",
+  "config": {
+    "base_url": "http://localhost:3000",
+    "parallelism": 1,
+    "video": "fail",
+    "default_timeout_ms": 15000
+  },
+  "namespace": {
+    "run_id": "bcw-326-recommendation-consent-api",
+    "email": "qa+bcw-326-recommendation-consent-api@example.com",
+    "tag": "QA RUN bcw-326-recommendation-consent-api"
+  },
+  "scenarios": [
+    {
+      "name": "Without a personalisation grant the slate is non-personalised",
+      "tags": [
+        "recommendations",
+        "consent",
+        "api"
+      ],
+      "session": true,
+      "steps": [
+        {
+          "kind": "action",
+          "op": "api",
+          "intent": "read the current policy version",
+          "method": "GET",
+          "api_path": "/api/me/consent",
+          "capture": {
+            "policy_version": "$.policyVersion"
+          }
+        },
+        {
+          "kind": "action",
+          "op": "api",
+          "intent": "reject personalisation",
+          "method": "PUT",
+          "api_path": "/api/me/consent",
+          "body": {
+            "policyVersion": "{{policy_version}}",
+            "source": "api",
+            "decisions": {
+              "personalization": "rejected"
+            }
+          }
+        },
+        {
+          "kind": "action",
+          "op": "api",
+          "intent": "fetch the slate",
+          "method": "GET",
+          "api_path": "/api/me/recommendations",
+          "capture": {
+            "basis": "$.basis",
+            "pers": "$.consent.personalisation",
+            "arm": "$.arm"
+          }
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "the slate is non-personalised",
+          "expected": {
+            "kind": "capture_equals",
+            "capture_name": "basis",
+            "value": "non_personalised"
+          }
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "personalisation is reported off",
+          "expected": {
+            "kind": "capture_equals",
+            "capture_name": "pers",
+            "value": "false"
+          }
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "no experiment arm is assigned",
+          "expected": {
+            "kind": "capture_equals",
+            "capture_name": "arm",
+            "value": "none"
+          }
+        }
+      ]
+    },
+    {
+      "name": "Granting personalisation is reflected on the next slate request",
+      "tags": [
+        "recommendations",
+        "consent",
+        "api"
+      ],
+      "session": true,
+      "steps": [
+        {
+          "kind": "action",
+          "op": "api",
+          "intent": "read the current policy version",
+          "method": "GET",
+          "api_path": "/api/me/consent",
+          "capture": {
+            "policy_version": "$.policyVersion"
+          }
+        },
+        {
+          "kind": "action",
+          "op": "api",
+          "intent": "reject personalisation first",
+          "method": "PUT",
+          "api_path": "/api/me/consent",
+          "body": {
+            "policyVersion": "{{policy_version}}",
+            "source": "api",
+            "decisions": {
+              "personalization": "rejected"
+            }
+          }
+        },
+        {
+          "kind": "action",
+          "op": "api",
+          "intent": "grant personalisation",
+          "method": "PUT",
+          "api_path": "/api/me/consent",
+          "body": {
+            "policyVersion": "{{policy_version}}",
+            "source": "api",
+            "decisions": {
+              "personalization": "granted"
+            }
+          }
+        },
+        {
+          "kind": "action",
+          "op": "api",
+          "intent": "fetch the slate",
+          "method": "GET",
+          "api_path": "/api/me/recommendations",
+          "capture": {
+            "pers": "$.consent.personalisation"
+          }
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "personalisation is reported on",
+          "expected": {
+            "kind": "capture_equals",
+            "capture_name": "pers",
+            "value": "true"
+          }
+        },
+        {
+          "kind": "action",
+          "op": "api",
+          "intent": "withdraw personalisation",
+          "method": "PUT",
+          "api_path": "/api/me/consent",
+          "body": {
+            "policyVersion": "{{policy_version}}",
+            "source": "api",
+            "decisions": {
+              "personalization": "rejected"
+            }
+          }
+        },
+        {
+          "kind": "action",
+          "op": "api",
+          "intent": "fetch the slate again",
+          "method": "GET",
+          "api_path": "/api/me/recommendations",
+          "capture": {
+            "pers2": "$.consent.personalisation",
+            "basis2": "$.basis"
+          }
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "personalisation is off again on the next request",
+          "expected": {
+            "kind": "capture_equals",
+            "capture_name": "pers2",
+            "value": "false"
+          }
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "the slate falls back to non-personalised",
+          "expected": {
+            "kind": "capture_equals",
+            "capture_name": "basis2",
+            "value": "non_personalised"
+          }
+        }
+      ]
+    }
+  ]
+}

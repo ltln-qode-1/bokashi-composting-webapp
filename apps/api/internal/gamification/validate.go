@@ -4,6 +4,7 @@ import (
 	"errors"
 	"fmt"
 	"slices"
+	"time"
 )
 
 // ErrInvalidRule wraps every validation failure.
@@ -51,6 +52,12 @@ func Validate(r Rule) error {
 	}
 	if r.Kind == KindChallenge && r.Window != nil && !r.Window.EndsAt.After(r.Window.StartsAt) {
 		return invalid("window endsAt must be after startsAt")
+	}
+	if r.Window != nil && r.Window.EndsAt.Sub(r.Window.StartsAt) > MaxWindowDays*24*time.Hour {
+		return invalid("window must be at most %d days", MaxWindowDays)
+	}
+	if err := validateTagBadge(r); err != nil {
+		return err
 	}
 	if r.Kind == KindStreak && r.Streak != nil {
 		if r.Streak.GraceHours < 0 || r.Streak.GraceHours > MaxGraceHours {
@@ -160,6 +167,29 @@ func validateCondition(r Rule, c Condition, nested bool) error {
 		}
 	default:
 		return invalid("unknown condition type %q", c.Type)
+	}
+	return nil
+}
+
+// validateTagBadge enforces V4: on a badge whose filter lists tags, every
+// sequence step (at the top level or under all/any) keeps those tags in its
+// own filter, so a step cannot widen the badge past its tag.
+func validateTagBadge(r Rule) error {
+	if r.Kind != KindBadge || r.Filter == nil || len(r.Filter.Tags) == 0 {
+		return nil
+	}
+	conds := []Condition{r.Condition}
+	if r.Condition.Type == CondAll || r.Condition.Type == CondAny {
+		conds = r.Condition.Children
+	}
+	for _, c := range conds {
+		for _, s := range c.Steps {
+			for _, tag := range r.Filter.Tags {
+				if s.Filter == nil || !slices.Contains(s.Filter.Tags, tag) {
+					return invalid("tag filter %q must be kept on every step of a tag badge", tag)
+				}
+			}
+		}
 	}
 	return nil
 }

@@ -47,6 +47,7 @@ const (
 	MinSequenceSteps       = 2
 	MaxSequenceSteps       = 5
 	MaxConsecutiveDays     = 366
+	MaxWindowDays          = 366
 	MaxCompositeChildren   = 5
 	MaxGraceHours          = 12
 	MaxPoints              = 10000

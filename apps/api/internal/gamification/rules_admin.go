@@ -389,6 +389,7 @@ func rulePath(msg string) string {
 		{"badge reward", "body.reward.badgeId"},
 		{"points", "body.reward.points"},
 		{"unknown reward", "body.reward.type"},
+		{"tag filter", "body.filter.tags"},
 		{"window", "body.window"},
 		{"graceHours", "body.streak.graceHours"},
 		{"tzSource", "body.streak.tzSource"},

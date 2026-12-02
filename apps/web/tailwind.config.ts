@@ -38,7 +38,7 @@ const config: Config = {
           leaf: "#BFE0A8", // logo leaf
           accent: "#E07A2E", // orange: "current" sub-step, progress fill
           "accent-tint": "#FBF1E8", // highlighted checklist row
-          "accent-dark": "#B4531B", // warnings
+          "accent-dark": "#A84A14", // warnings
           brown: "#8A7350", // upcoming badge border
           "brown-dark": "#5B4A33", // upcoming badge text, step badge text
             "brown-tint": "#F3EAD7", // step badge background

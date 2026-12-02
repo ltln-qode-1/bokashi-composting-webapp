@@ -12,7 +12,9 @@ import (
 
 	"github.com/jackc/pgx/v5/pgxpool"
 
+	"github.com/ltln/bokashi-composting-webapp/apps/api/internal/bundle"
 	"github.com/ltln/bokashi-composting-webapp/apps/api/internal/config"
+	"github.com/ltln/bokashi-composting-webapp/apps/api/internal/configver"
 	"github.com/ltln/bokashi-composting-webapp/apps/api/internal/contentbundle"
 )
 
@@ -122,6 +124,9 @@ func seedContent(ctx context.Context, pool *pgxpool.Pool) (map[string]string, er
 	if _, _, err := (contentbundle.PgStore{DB: pool}).Save(ctx, "en", built); err != nil {
 		return nil, fmt.Errorf("save bundle: %w", err)
 	}
+	if err := activateBundle(ctx, pool, built.Body); err != nil {
+		return nil, err
+	}
 	return map[string]string{
 		"published_tutorial_id": pubTut,
 		"draft_tutorial_id":     draftTut,
@@ -134,4 +139,44 @@ func seedContent(ctx context.Context, pool *pgxpool.Pool) (map[string]string, er
 		"faq_id":                faq,
 		"bundle_checksum":       built.Checksum,
 	}, nil
+}
+
+// activateBundle makes the published content the live client bundle in
+// config_versions, which is what GET /api/config/bundle and the recommendation
+// catalog read. Any version that was live is archived first.
+func activateBundle(ctx context.Context, pool *pgxpool.Pool, content []byte) error {
+	var parts map[string]json.RawMessage
+	if err := json.Unmarshal(content, &parts); err != nil {
+		return fmt.Errorf("parse bundle content: %w", err)
+	}
+	parts["schemaVersion"] = json.RawMessage("1")
+	parts["minClientVersion"] = json.RawMessage(`"0.0.0"`)
+	body, err := json.Marshal(parts)
+	if err != nil {
+		return err
+	}
+	hash := configver.HashBody(body)
+
+	tx, err := pool.Begin(ctx)
+	if err != nil {
+		return fmt.Errorf("activate bundle: %w", err)
+	}
+	defer func() { _ = tx.Rollback(ctx) }()
+	if _, err := tx.Exec(ctx,
+		`SELECT pg_advisory_xact_lock(hashtext('config_versions:' || $1))`, bundle.ConfigKey); err != nil {
+		return fmt.Errorf("activate bundle: %w", err)
+	}
+	if _, err := tx.Exec(ctx,
+		`UPDATE config_versions SET state = 'archived', live_until = now(), updated_at = now()
+		 WHERE config_key = $1 AND state = 'live'`, bundle.ConfigKey); err != nil {
+		return fmt.Errorf("archive live bundle: %w", err)
+	}
+	if _, err := tx.Exec(ctx,
+		`INSERT INTO config_versions (config_key, version_no, state, body, body_hash, author_id, approver_id, approved_hash, approved_at, live_from)
+		 SELECT $1, COALESCE(MAX(version_no), 0) + 1, 'live', $2::jsonb, $3, 'qa-seed', 'qa-seed-approver', $3, now(), now()
+		 FROM config_versions WHERE config_key = $1`,
+		bundle.ConfigKey, string(body), hash); err != nil {
+		return fmt.Errorf("activate bundle: %w", err)
+	}
+	return tx.Commit(ctx)
 }

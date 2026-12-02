@@ -1,0 +1,62 @@
+{
+  "_about": "Epic BCW-103 (reminders: cancel pending reminders when a step completes, BCW-179). pending_reminder has no public read route, so the cancel itself cannot be observed; this suite covers the narrowest exposed surface: a signed-in user completing a step through POST /api/events is accepted and recorded, on the same path that triggers the cancel.",
+  "schema_version": "1.1.0",
+  "run_id": "bcw-103-reminders-cancel",
+  "config": {
+    "base_url": "http://localhost:3000",
+    "parallelism": 1,
+    "video": "fail",
+    "default_timeout_ms": 15000
+  },
+  "namespace": {
+    "run_id": "bcw-103-reminders-cancel",
+    "email": "qa+bcw-103-reminders-cancel@example.com",
+    "tag": "QA RUN bcw-103-reminders-cancel"
+  },
+  "scenarios": [
+    {
+      "name": "Completing a step through the event API is accepted and recorded",
+      "tags": [
+        "events",
+        "api",
+        "happy-path"
+      ],
+      "session": true,
+      "steps": [
+        {
+          "kind": "action",
+          "op": "api",
+          "intent": "send step_complete for layer 1 as the signed-in user",
+          "method": "POST",
+          "api_path": "/api/events",
+          "headers": {
+            "Origin": "{{secret:QA_BASE_URL}}"
+          },
+          "body": {
+            "events": [
+              {
+                "eventType": "step_complete",
+                "sessionId": "22222222-2222-4222-8222-222222222222",
+                "featureTarget": "3D_Setup_Layer1"
+              }
+            ]
+          },
+          "status": 202,
+          "capture": {
+            "accepted": "$.accepted"
+          }
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "the server stored the step-complete event",
+          "expected": {
+            "kind": "capture_equals",
+            "capture_name": "accepted",
+            "value": "1"
+          }
+        }
+      ]
+    }
+  ]
+}

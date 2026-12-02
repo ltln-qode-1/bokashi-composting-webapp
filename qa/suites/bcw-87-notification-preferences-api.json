@@ -1,7 +1,7 @@
 {
   "_about": "API-level suite for GET and PUT /api/me/notification-preferences (BCW-173), signed-in user, happy path. The first scenario must run first: it reads the defaults of a user with no stored rows.",
   "schema_version": "1.1.0",
-  "run_id": "bcw-173-notification-preferences-api",
+  "run_id": "bcw-87-notification-preferences-api",
   "config": {
     "base_url": "http://localhost:3000",
     "parallelism": 1,
@@ -9,9 +9,9 @@
     "default_timeout_ms": 15000
   },
   "namespace": {
-    "run_id": "bcw-173-notification-preferences-api",
-    "email": "qa+bcw-173-notification-preferences-api@example.com",
-    "tag": "QA RUN bcw-173-notification-preferences-api"
+    "run_id": "bcw-87-notification-preferences-api",
+    "email": "qa+bcw-87-notification-preferences-api@example.com",
+    "tag": "QA RUN bcw-87-notification-preferences-api"
   },
   "scenarios": [
     {

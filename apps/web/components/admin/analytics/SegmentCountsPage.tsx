@@ -20,7 +20,7 @@ interface Row {
 function buildRows(counts: Record<string, number>, order: string[], names: Record<string, string>): Row[] {
   const extra = Object.keys(counts)
     .filter((k) => !order.includes(k))
-    .sort();
+    .sort((a, b) => a.localeCompare(b));
   return [...order, ...extra].map((key) => ({ key, label: names[key] ?? key, count: counts[key] ?? 0 }));
 }
 

@@ -28,7 +28,7 @@
           "op": "api",
           "intent": "approve the draft version",
           "method": "POST",
-          "api_path": "/api/content-admin/tutorials/{{secret:QA_SEED_DRAFT_TUTORIAL_ID}}/approve",
+          "api_path": "/api/content-admin/tutorials/{{secret:QA_SEED_AUDIT_TUTORIAL_ID}}/approve",
           "headers": {
             "Origin": "{{secret:QA_BASE_URL}}"
           },
@@ -41,7 +41,7 @@
           "op": "api",
           "intent": "publish the draft",
           "method": "POST",
-          "api_path": "/api/content-admin/tutorials/{{secret:QA_SEED_DRAFT_TUTORIAL_ID}}/publish",
+          "api_path": "/api/content-admin/tutorials/{{secret:QA_SEED_AUDIT_TUTORIAL_ID}}/publish",
           "headers": {
             "Origin": "{{secret:QA_BASE_URL}}"
           },
@@ -64,7 +64,7 @@
           "op": "api",
           "intent": "unpublish it",
           "method": "POST",
-          "api_path": "/api/content-admin/tutorials/{{secret:QA_SEED_DRAFT_TUTORIAL_ID}}/unpublish",
+          "api_path": "/api/content-admin/tutorials/{{secret:QA_SEED_AUDIT_TUTORIAL_ID}}/unpublish",
           "headers": {
             "Origin": "{{secret:QA_BASE_URL}}"
           },

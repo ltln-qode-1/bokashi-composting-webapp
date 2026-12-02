@@ -72,6 +72,7 @@ func seedContent(ctx context.Context, pool *pgxpool.Pool) (map[string]string, er
 	pubTut, draftTut, schedTut, faq := "tut_qa_pub_"+n, "tut_qa_draft_"+n, "tut_qa_sched_"+n, "faq_qa_"+n
 	reviewTut, editTut := "tut_qa_review_"+n, "tut_qa_edit_"+n
 	recsEditTut, recsPubTut := "tut_qa_recs_edit_"+n, "tut_qa_recs_pub_"+n
+	auditTut := "tut_qa_audit_" + n
 
 	for _, t := range []struct{ id, status, title string }{
 		{pubTut, "published", "QA published tutorial " + n},
@@ -81,6 +82,7 @@ func seedContent(ctx context.Context, pool *pgxpool.Pool) (map[string]string, er
 		{editTut, "draft", "QA edit-only tutorial " + n},
 		{recsEditTut, "draft", "QA recommendation-fields edit tutorial " + n},
 		{recsPubTut, "in_review", "QA recommendation-fields publish tutorial " + n},
+		{auditTut, "in_review", "QA audit publish tutorial " + n},
 	} {
 		published := "NULL"
 		if t.status == "published" {
@@ -128,6 +130,7 @@ func seedContent(ctx context.Context, pool *pgxpool.Pool) (map[string]string, er
 		"edit_tutorial_id":      editTut,
 		"recs_edit_tutorial_id": recsEditTut,
 		"recs_pub_tutorial_id":  recsPubTut,
+		"audit_tutorial_id":     auditTut,
 		"faq_id":                faq,
 		"bundle_checksum":       built.Checksum,
 	}, nil

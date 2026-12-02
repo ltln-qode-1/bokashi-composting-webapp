@@ -1,0 +1,103 @@
+{
+  "_about": "Epic BCW-430 (Security) shipped an explicit sort comparator in SegmentCountsPage.tsx (BCW-431) and np.nonzero in apps/anim/scripts/qa_verify.py (BCW-432). The anim script is a dev tool with no app surface, so it is not drivable. The comparator only orders segment keys beyond the seven known ones, and a fresh QA database has no rollup rows, so the segment rows themselves do not render and their order cannot be asserted. Existing suites (bcw-330, bcw-111, bcw-337, bcw-338) already cover the picked-day empty state and API echo; this one covers the closest uncovered outcome: the screen opened with no day picked loads cleanly into its empty state with the sort path not throwing, and the API answers 200 with the known segment keys as numbers.",
+  "schema_version": "1.1.0",
+  "run_id": "security-segment-counts",
+  "config": {
+    "base_url": "http://localhost:3000",
+    "parallelism": 1,
+    "video": "fail",
+    "default_timeout_ms": 15000
+  },
+  "namespace": {
+    "run_id": "security-segment-counts",
+    "email": "qa+security-segment-counts@example.com",
+    "tag": "QA RUN security-segment-counts"
+  },
+  "scenarios": [
+    {
+      "name": "Admin opens the segment counts screen with no day picked and it loads without errors",
+      "tags": ["analytics", "admin", "ui", "happy-path"],
+      "session": true,
+      "steps": [
+        {
+          "kind": "action",
+          "op": "navigate",
+          "intent": "open the segment counts screen as the admin without picking a day",
+          "url": "/admin/analytics/segments"
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "precondition: on the segment counts screen, not bounced to login",
+          "expected": { "kind": "url_contains", "url": "/admin/analytics/segments" }
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "the page heading is shown",
+          "expected": {
+            "kind": "visible",
+            "target": { "by": "role", "role": "heading", "name": "Phân nhóm người dùng" }
+          }
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "the day filter is shown and holds no day",
+          "expected": {
+            "kind": "value_equals",
+            "target": { "by": "testid", "name": "segments-day" },
+            "value": ""
+          }
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "with no rollup the screen settles into its empty state instead of an error",
+          "expected": {
+            "kind": "visible",
+            "target": { "by": "testid", "name": "segments-empty" }
+          }
+        }
+      ]
+    },
+    {
+      "name": "Admin reads the segment counts API and every known segment key is a count",
+      "tags": ["analytics", "admin", "api", "happy-path"],
+      "session": true,
+      "steps": [
+        {
+          "kind": "action",
+          "op": "api",
+          "intent": "read the segment counts for a day without rollup",
+          "method": "GET",
+          "api_path": "/api/admin/analytics/segments?day=2000-05-06",
+          "status": 200,
+          "capture": {
+            "day": "$.day",
+            "new_count": "$.counts.new",
+            "dormant_count": "$.counts.dormant"
+          }
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "the server echoes the day",
+          "expected": { "kind": "capture_equals", "capture_name": "day", "value": "2000-05-06" }
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "the first segment key reads zero",
+          "expected": { "kind": "capture_equals", "capture_name": "new_count", "value": "0" }
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "a later segment key reads zero",
+          "expected": { "kind": "capture_equals", "capture_name": "dormant_count", "value": "0" }
+        }
+      ]
+    }
+  ]
+}

@@ -10,6 +10,8 @@ import (
 	"github.com/jackc/pgx/v5/pgxpool"
 
 	"github.com/ltln/bokashi-composting-webapp/apps/api/internal/envelope"
+	"github.com/ltln/bokashi-composting-webapp/apps/api/internal/events"
+	"github.com/ltln/bokashi-composting-webapp/apps/api/internal/reminders"
 	"github.com/ltln/bokashi-composting-webapp/apps/api/internal/ruleworker"
 )
 
@@ -89,6 +91,14 @@ func (s pgStore) Write(ctx context.Context, userID string, env envelope.Envelope
 		VALUES ($1, $2, $3, $4, $5, $6) ON CONFLICT (event_id, event_ts) DO NOTHING`,
 		id, ts, name, userID, env.SessionID, feature); err != nil {
 		return Conflict, err
+	}
+	// Same transaction as the insert: a completion is never stored without its
+	// reminders being cancelled, and a rollback undoes both. The envelope
+	// carries only the feature target, which names the step.
+	if env.EventName == events.EventStepComplete {
+		if _, err := reminders.ApplyCancelStep(ctx, tx, reminders.Completion{UserID: userID, StepID: env.FeatureTarget}); err != nil {
+			return Conflict, err
+		}
 	}
 	if err := tx.Commit(ctx); err != nil {
 		return Conflict, err

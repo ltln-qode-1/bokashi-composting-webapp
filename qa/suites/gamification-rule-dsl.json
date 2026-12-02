@@ -98,32 +98,41 @@
         {
           "kind": "action",
           "op": "api",
+          "intent": "admin lists existing rules",
+          "method": "GET",
+          "api_path": "/api/admin/gamification/rules",
+          "capture": {
+            "existing": "$.items"
+          }
+        },
+        {
+          "kind": "action",
+          "op": "transform",
+          "intent": "mint a unique valid rule key for this run",
+          "expr": "{id: (\"qa436-ok-\" + (now * 1000 | floor | tostring))}",
+          "capture": {
+            "rule_key": "$.id"
+          },
+          "from_capture": "existing"
+        },
+        {
+          "kind": "action",
+          "op": "transform",
+          "intent": "build the 30-day challenge body",
+          "expr": "{body: ({id: $id, version: 1, dsl: \"1\", kind: \"challenge\", event: \"step_complete\", condition: {type: \"count\", metric: \"count\", min: 2}, window: {startsAt: \"2026-01-01T00:00:00Z\", endsAt: \"2026-01-31T00:00:00Z\"}, reward: {type: \"badge\", badgeId: \"qa433-badge\"}, repeatability: \"once\"})}",
+          "vars": {
+            "id": "rule_key"
+          },
+          "capture": {
+            "post_body": "$"
+          }
+        },
+        {
+          "kind": "action",
+          "op": "api",
           "intent": "admin posts a challenge whose window is 30 days",
           "method": "POST",
           "api_path": "/api/admin/gamification/rules",
-          "body": {
-            "body": {
-              "id": "qa433-ok-{{run_id}}",
-              "version": 1,
-              "dsl": "1",
-              "kind": "challenge",
-              "event": "step_complete",
-              "condition": {
-                "type": "count",
-                "metric": "count",
-                "min": 2
-              },
-              "window": {
-                "startsAt": "2026-01-01T00:00:00Z",
-                "endsAt": "2026-01-31T00:00:00Z"
-              },
-              "reward": {
-                "type": "badge",
-                "badgeId": "qa433-badge"
-              },
-              "repeatability": "once"
-            }
-          },
           "capture": {
             "rule_id": "$.id",
             "kind": "$.kind",
@@ -131,7 +140,8 @@
           },
           "headers": {
             "Origin": "{{secret:QA_BASE_URL}}"
-          }
+          },
+          "body_capture": "post_body"
         },
         {
           "kind": "assert",
@@ -172,7 +182,7 @@
           "expected": {
             "kind": "capture_equals",
             "capture_name": "key",
-            "value": "qa433-ok-{{run_id}}"
+            "value": "{{rule_key}}"
           }
         },
         {

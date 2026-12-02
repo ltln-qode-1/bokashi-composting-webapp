@@ -57,6 +57,92 @@
         {
           "kind": "action",
           "op": "api",
+          "intent": "read the seeded published tutorial",
+          "method": "GET",
+          "api_path": "/api/content/tutorials/{{secret:QA_SEED_PUBLISHED_TUTORIAL_ID}}",
+          "capture": {
+            "pub_id": "$.id"
+          }
+        },
+        {
+          "kind": "action",
+          "op": "transform",
+          "intent": "count seeded published tutorials in the bundle",
+          "from_capture": "tutorials",
+          "expr": "[.[] | select(.id == $pid)] | length",
+          "capture": {
+            "bundle_pub": "$"
+          },
+          "vars": {
+            "pid": "pub_id"
+          }
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "the published tutorial is in the bundle",
+          "expected": {
+            "kind": "capture_equals",
+            "capture_name": "bundle_pub",
+            "value": "1"
+          }
+        },
+        {
+          "kind": "action",
+          "op": "transform",
+          "intent": "count the draft-only tutorial in the bundle",
+          "from_capture": "tutorials",
+          "expr": "[.[] | select(.title | startswith(\"QA draft-only tutorial\"))] | length",
+          "capture": {
+            "bundle_draft": "$"
+          }
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "the draft-only tutorial is not in the bundle",
+          "expected": {
+            "kind": "capture_equals",
+            "capture_name": "bundle_draft",
+            "value": "0"
+          }
+        },
+        {
+          "kind": "action",
+          "op": "api",
+          "intent": "read the seeded FAQ",
+          "method": "GET",
+          "api_path": "/api/content/faqs/{{secret:QA_SEED_FAQ_ID}}",
+          "capture": {
+            "faq_id": "$.id"
+          }
+        },
+        {
+          "kind": "action",
+          "op": "transform",
+          "intent": "count the seeded FAQ in the bundle",
+          "from_capture": "faqs",
+          "expr": "[.[] | select(.id == $fid)] | length",
+          "capture": {
+            "bundle_faq": "$"
+          },
+          "vars": {
+            "fid": "faq_id"
+          }
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "the published FAQ is in the bundle",
+          "expected": {
+            "kind": "capture_equals",
+            "capture_name": "bundle_faq",
+            "value": "1"
+          }
+        },
+        {
+          "kind": "action",
+          "op": "api",
           "intent": "repeat with the seeded bundle's quoted ETag",
           "method": "GET",
           "api_path": "/api/content/bundle?locale=en",

@@ -1,0 +1,121 @@
+{
+  "_about": "Epic BCW-22 content-cms audit. The API has no audit read route and QA scripts get no database access, so the audit rows themselves cannot be asserted from a suite. These journeys drive the audited actions and the access guard whose denied attempts are audited.",
+  "schema_version": "1.1.0",
+  "run_id": "content-audit",
+  "config": {
+    "base_url": "http://localhost:3000",
+    "parallelism": 1,
+    "video": "fail",
+    "default_timeout_ms": 15000
+  },
+  "namespace": {
+    "run_id": "content-audit",
+    "email": "qa+content-audit@example.com",
+    "tag": "QA RUN content-audit"
+  },
+  "scenarios": [
+    {
+      "name": "An admin publishes then unpublishes a tutorial, the audited actions",
+      "tags": [
+        "audit",
+        "publish",
+        "happy-path"
+      ],
+      "session": true,
+      "steps": [
+        {
+          "kind": "action",
+          "op": "api",
+          "intent": "approve the draft version",
+          "method": "POST",
+          "api_path": "/api/content-admin/tutorials/{{secret:QA_SEED_DRAFT_TUTORIAL_ID}}/approve",
+          "headers": {
+            "Origin": "{{secret:QA_BASE_URL}}"
+          },
+          "capture": {
+            "s": "$.status"
+          }
+        },
+        {
+          "kind": "action",
+          "op": "api",
+          "intent": "publish the draft",
+          "method": "POST",
+          "api_path": "/api/content-admin/tutorials/{{secret:QA_SEED_DRAFT_TUTORIAL_ID}}/publish",
+          "headers": {
+            "Origin": "{{secret:QA_BASE_URL}}"
+          },
+          "capture": {
+            "pub": "$.status"
+          }
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "the publish reports published",
+          "expected": {
+            "kind": "capture_equals",
+            "capture_name": "pub",
+            "value": "published"
+          }
+        },
+        {
+          "kind": "action",
+          "op": "api",
+          "intent": "unpublish it",
+          "method": "POST",
+          "api_path": "/api/content-admin/tutorials/{{secret:QA_SEED_DRAFT_TUTORIAL_ID}}/unpublish",
+          "headers": {
+            "Origin": "{{secret:QA_BASE_URL}}"
+          },
+          "capture": {
+            "unpub": "$.status"
+          }
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "the unpublish reports draft",
+          "expected": {
+            "kind": "capture_equals",
+            "capture_name": "unpub",
+            "value": "draft"
+          }
+        }
+      ]
+    },
+    {
+      "name": "An anonymous caller is refused the content-admin API",
+      "tags": [
+        "audit",
+        "access"
+      ],
+      "steps": [
+        {
+          "kind": "action",
+          "op": "api",
+          "intent": "an anonymous caller tries to unpublish",
+          "method": "POST",
+          "api_path": "/api/content-admin/tutorials/{{secret:QA_SEED_DRAFT_TUTORIAL_ID}}/unpublish",
+          "headers": {
+            "Origin": "{{secret:QA_BASE_URL}}"
+          },
+          "status": 401,
+          "capture": {
+            "err": "$.error"
+          }
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "the API answers unauthorized",
+          "expected": {
+            "kind": "capture_equals",
+            "capture_name": "err",
+            "value": "unauthorized"
+          }
+        }
+      ]
+    }
+  ]
+}

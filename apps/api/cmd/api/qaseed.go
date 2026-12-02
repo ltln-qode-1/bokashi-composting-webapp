@@ -18,7 +18,7 @@ import (
 
 // qaSeed makes the QA user an admin so signed-in scenarios can reach /api/admin/*.
 // Like qaMint it is a command-line entry point and only accepts qa+* identities.
-// It also seeds learner content: a published tutorial, two draft-only tutorials (one to publish, one to schedule), a
+// It also seeds learner content: a published tutorial, a tutorial already submitted for review by "qa-seed" (so the QA admin can approve it under four-eyes), draft-only tutorials (to schedule, review, edit and set recommendation fields on), a
 // published FAQ related to the tutorial, and a built "en" bundle of everything
 // published. It prints one JSON object of ids for QA_SEED_CMD.
 func qaSeed(ctx context.Context, cfg config.Config, out io.Writer, args []string) error {
@@ -70,11 +70,17 @@ func seedContent(ctx context.Context, pool *pgxpool.Pool) (map[string]string, er
 	}
 	n := hex.EncodeToString(raw)
 	pubTut, draftTut, schedTut, faq := "tut_qa_pub_"+n, "tut_qa_draft_"+n, "tut_qa_sched_"+n, "faq_qa_"+n
+	reviewTut, editTut := "tut_qa_review_"+n, "tut_qa_edit_"+n
+	recsEditTut, recsPubTut := "tut_qa_recs_edit_"+n, "tut_qa_recs_pub_"+n
 
 	for _, t := range []struct{ id, status, title string }{
 		{pubTut, "published", "QA published tutorial " + n},
-		{draftTut, "draft", "QA draft-only tutorial " + n},
+		{draftTut, "in_review", "QA draft-only tutorial " + n},
 		{schedTut, "draft", "QA schedule-only tutorial " + n},
+		{reviewTut, "draft", "QA review-only tutorial " + n},
+		{editTut, "draft", "QA edit-only tutorial " + n},
+		{recsEditTut, "draft", "QA recommendation-fields edit tutorial " + n},
+		{recsPubTut, "draft", "QA recommendation-fields publish tutorial " + n},
 	} {
 		published := "NULL"
 		if t.status == "published" {
@@ -85,8 +91,9 @@ func seedContent(ctx context.Context, pool *pgxpool.Pool) (map[string]string, er
 			return nil, fmt.Errorf("seed tutorial: %w", err)
 		}
 		if _, err := pool.Exec(ctx,
-			`INSERT INTO tutorial_versions (tutorial_id, version_no, status, title, steps, tag_ids, author_id)
-			 VALUES ($1, 1, $2, $3, '[{"stepId":"stp_1","body":"QA step","retired":false}]', '{}', 'qa-seed')`,
+			`INSERT INTO tutorial_versions (tutorial_id, version_no, status, title, steps, tag_ids, author_id, submitted_by)
+			 VALUES ($1, 1, $2, $3, '[{"stepId":"stp_1","body":"QA step","retired":false}]', '{}', 'qa-seed',
+			         CASE WHEN $2::text = 'in_review' THEN 'qa-seed' END)`,
 			t.id, t.status, t.title); err != nil {
 			return nil, fmt.Errorf("seed tutorial version: %w", err)
 		}
@@ -117,6 +124,10 @@ func seedContent(ctx context.Context, pool *pgxpool.Pool) (map[string]string, er
 		"published_tutorial_id": pubTut,
 		"draft_tutorial_id":     draftTut,
 		"schedule_tutorial_id":  schedTut,
+		"review_tutorial_id":    reviewTut,
+		"edit_tutorial_id":      editTut,
+		"recs_edit_tutorial_id": recsEditTut,
+		"recs_pub_tutorial_id":  recsPubTut,
 		"faq_id":                faq,
 		"bundle_checksum":       built.Checksum,
 	}, nil

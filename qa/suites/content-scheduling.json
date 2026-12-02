@@ -1,0 +1,227 @@
+{
+  "_about": "Epic BCW-29 scheduling: schedule a publish, read the schedule back from the response, cancel it, and refuse past or invalid times. All scenarios use the QA_SEED_SCHEDULE_TUTORIAL_ID draft and leave nothing pending, so they run one after another (parallelism 1).",
+  "schema_version": "1.1.0",
+  "run_id": "content-scheduling",
+  "config": {
+    "base_url": "http://localhost:3000",
+    "parallelism": 1,
+    "video": "fail",
+    "default_timeout_ms": 15000
+  },
+  "namespace": {
+    "run_id": "content-scheduling",
+    "email": "qa+content-scheduling@example.com",
+    "tag": "QA RUN content-scheduling"
+  },
+  "scenarios": [
+    {
+      "name": "An admin schedules a publish, reads it back, cancels it, and a repeat cancel fails",
+      "tags": [
+        "content-publish",
+        "schedule",
+        "happy-path"
+      ],
+      "session": true,
+      "steps": [
+        {
+          "kind": "action",
+          "op": "api",
+          "intent": "schedule a publish far ahead",
+          "method": "POST",
+          "api_path": "/api/content-admin/tutorials/{{secret:QA_SEED_SCHEDULE_TUTORIAL_ID}}/schedule",
+          "body": {
+            "action": "publish",
+            "at": "2099-01-01T00:00:00Z"
+          },
+          "headers": {
+            "Origin": "{{secret:QA_BASE_URL}}"
+          },
+          "status": 201,
+          "capture": {
+            "schedule_id": "$.scheduleId",
+            "sched_status": "$.status",
+            "sched_action": "$.action",
+            "sched_at": "$.at",
+            "sched_tut": "$.id"
+          }
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "the schedule is pending",
+          "expected": {
+            "kind": "capture_equals",
+            "capture_name": "sched_status",
+            "value": "pending"
+          }
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "the schedule reads back the publish action",
+          "expected": {
+            "kind": "capture_equals",
+            "capture_name": "sched_action",
+            "value": "publish"
+          }
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "the schedule reads back the 2099 time",
+          "expected": {
+            "kind": "capture_equals",
+            "capture_name": "sched_at",
+            "value": "2099-01-01T00:00:00Z"
+          }
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "the schedule reads back the tutorial it is for",
+          "expected": {
+            "kind": "capture_equals",
+            "capture_name": "sched_tut",
+            "value": "{{secret:QA_SEED_SCHEDULE_TUTORIAL_ID}}"
+          }
+        },
+        {
+          "kind": "action",
+          "op": "api",
+          "intent": "cancel the schedule",
+          "method": "DELETE",
+          "api_path": "/api/content-admin/tutorials/{{secret:QA_SEED_SCHEDULE_TUTORIAL_ID}}/schedule?action=publish",
+          "headers": {
+            "Origin": "{{secret:QA_BASE_URL}}"
+          },
+          "capture": {
+            "cancelled_id": "$.scheduleId",
+            "cancel_status": "$.status"
+          }
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "the cancel returns the same schedule id",
+          "expected": {
+            "kind": "capture_equals",
+            "capture_name": "cancelled_id",
+            "value": "{{schedule_id}}"
+          }
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "the schedule is cancelled",
+          "expected": {
+            "kind": "capture_equals",
+            "capture_name": "cancel_status",
+            "value": "cancelled"
+          }
+        },
+        {
+          "kind": "action",
+          "op": "api",
+          "intent": "a repeat cancel finds nothing pending",
+          "method": "DELETE",
+          "api_path": "/api/content-admin/tutorials/{{secret:QA_SEED_SCHEDULE_TUTORIAL_ID}}/schedule?action=publish",
+          "headers": {
+            "Origin": "{{secret:QA_BASE_URL}}"
+          },
+          "status": 404,
+          "capture": {
+            "repeat_error": "$.error"
+          }
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "the repeat cancel is not_found",
+          "expected": {
+            "kind": "capture_equals",
+            "capture_name": "repeat_error",
+            "value": "not_found"
+          }
+        }
+      ]
+    },
+    {
+      "name": "Scheduling a publish in the past is a 409 schedule_in_past",
+      "tags": [
+        "content-publish",
+        "schedule",
+        "happy-path"
+      ],
+      "session": true,
+      "steps": [
+        {
+          "kind": "action",
+          "op": "api",
+          "intent": "schedule a publish in the past",
+          "method": "POST",
+          "api_path": "/api/content-admin/tutorials/{{secret:QA_SEED_SCHEDULE_TUTORIAL_ID}}/schedule",
+          "body": {
+            "action": "publish",
+            "at": "2000-01-01T00:00:00Z"
+          },
+          "headers": {
+            "Origin": "{{secret:QA_BASE_URL}}"
+          },
+          "status": 409,
+          "capture": {
+            "past_error": "$.error"
+          }
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "the API answers schedule_in_past",
+          "expected": {
+            "kind": "capture_equals",
+            "capture_name": "past_error",
+            "value": "schedule_in_past"
+          }
+        }
+      ]
+    },
+    {
+      "name": "An invalid schedule body is refused with validation_failed",
+      "tags": [
+        "content-scheduling",
+        "schedule",
+        "validation"
+      ],
+      "session": true,
+      "steps": [
+        {
+          "kind": "action",
+          "op": "api",
+          "intent": "schedule with an unknown action",
+          "method": "POST",
+          "api_path": "/api/content-admin/tutorials/{{secret:QA_SEED_SCHEDULE_TUTORIAL_ID}}/schedule",
+          "body": {
+            "action": "explode",
+            "at": "2099-01-01T00:00:00Z"
+          },
+          "headers": {
+            "Origin": "{{secret:QA_BASE_URL}}"
+          },
+          "status": 422,
+          "capture": {
+            "bad_error": "$.error"
+          }
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "the API answers validation_failed",
+          "expected": {
+            "kind": "capture_equals",
+            "capture_name": "bad_error",
+            "value": "validation_failed"
+          }
+        }
+      ]
+    }
+  ]
+}

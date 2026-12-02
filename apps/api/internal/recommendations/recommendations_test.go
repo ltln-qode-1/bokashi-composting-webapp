@@ -156,3 +156,45 @@ func TestHoldoutArmReturnsEmptyHoldoutSlate(t *testing.T) {
 		t.Fatalf("got %+v saves=%d err=%v", got, ms.saves, err)
 	}
 }
+
+type fixedRanker struct {
+	items []Item
+	arm   string
+}
+
+func (f fixedRanker) Rank(context.Context, string, []Item) ([]Item, string, error) {
+	return f.items, f.arm, nil
+}
+
+func TestPersonalisedPathsReportBasisAndArm(t *testing.T) {
+	cat := fakeCatalog{{ContentType: "tutorial", ContentID: "t1", ContentVersion: 1}}
+	ranked := []Item{{ContentType: "tutorial", ContentID: "t2", ContentVersion: 1, SlotRank: 1, ReasonCode: ReasonNextInPath}}
+	cases := []struct {
+		name  string
+		state fakeState
+		rk    fixedRanker
+		basis string
+		arm   string
+		id    string
+	}{
+		{"granted treatment", fakeState{decision: "granted"}, fixedRanker{ranked, ArmTreatment}, BasisPersonalised, ArmTreatment, "t2"},
+		{"granted holdout", fakeState{decision: "granted"}, fixedRanker{ranked, ArmHoldout}, BasisHoldout, ArmHoldout, ""},
+		{"granted unranked", fakeState{decision: "granted"}, fixedRanker{nil, ArmTreatment}, BasisNonPersonalised, ArmTreatment, "t1"},
+		{"rejected", fakeState{decision: "rejected"}, fixedRanker{ranked, ArmTreatment}, BasisNonPersonalised, ArmNone, "t1"},
+		{"objected", fakeState{decision: "granted", objected: true}, fixedRanker{ranked, ArmTreatment}, BasisNonPersonalised, ArmNone, "t1"},
+	}
+	for _, c := range cases {
+		st := c.state
+		s := &Service{State: &st, Catalog: cat, Personaliser: c.rk}
+		got, err := s.Build(context.Background(), "u1")
+		if err != nil {
+			t.Fatal(err)
+		}
+		if got.Basis != c.basis || got.Arm != c.arm {
+			t.Errorf("%s: got basis=%s arm=%s", c.name, got.Basis, got.Arm)
+		}
+		if c.id == "" && len(got.Items) != 0 || c.id != "" && (len(got.Items) != 1 || got.Items[0].ContentID != c.id) {
+			t.Errorf("%s: items %+v", c.name, got.Items)
+		}
+	}
+}

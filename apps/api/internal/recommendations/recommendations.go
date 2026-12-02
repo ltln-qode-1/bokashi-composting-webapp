@@ -12,6 +12,7 @@ import (
 	"errors"
 	"log/slog"
 	"net/http"
+	"os"
 	"time"
 
 	"github.com/go-chi/chi/v5"
@@ -67,6 +68,47 @@ type StateReader interface {
 // service answers the non-personalised slate.
 type Personaliser interface {
 	Rank(ctx context.Context, userID string, candidates []Item) ([]Item, string, error)
+}
+
+// ScorePersonaliser is the Personaliser over ScoreRanker, so the request path
+// and the nightly job rank and assign arms identically.
+type ScorePersonaliser struct {
+	Pool TxBeginner
+	// Salt is REC_HOLDOUT_SALT; the arm is assigned with AssignArm and stored
+	// once in rec_arm, never moved.
+	Salt string
+	Now  func() time.Time
+}
+
+// Rank returns the learner's arm and, for a treatment learner, the slate
+// ScoreRanker computes from their activity. A holdout learner gets no items.
+func (p ScorePersonaliser) Rank(ctx context.Context, userID string, cands []Item) ([]Item, string, error) {
+	now := time.Now().UTC()
+	if p.Now != nil {
+		now = p.Now().UTC()
+	}
+	tx, err := p.Pool.Begin(ctx)
+	if err != nil {
+		return nil, "", err
+	}
+	defer func() { _ = tx.Rollback(ctx) }()
+	if _, err := tx.Exec(ctx, `INSERT INTO rec_arm (user_id, arm) VALUES ($1, $2)
+		ON CONFLICT (user_id) DO NOTHING`, userID, AssignArm(userID, p.Salt)); err != nil {
+		return nil, "", err
+	}
+	arms, err := armsOf(ctx, tx, []string{userID})
+	if err != nil {
+		return nil, "", err
+	}
+	arm := arms[userID]
+	if arm == ArmHoldout {
+		return nil, arm, tx.Commit(ctx)
+	}
+	ranked, err := ScoreRanker(ctx, tx, now, []string{userID}, cands)
+	if err != nil {
+		return nil, "", err
+	}
+	return ranked[userID], arm, tx.Commit(ctx)
 }
 
 // Service builds slates.
@@ -133,6 +175,13 @@ func (s *Service) compute(ctx context.Context, userID string) (Slate, error) {
 		}
 		if arm == ArmHoldout {
 			return Slate{Basis: BasisHoldout, Consent: ConsentView{Personalisation: true}, Arm: arm, ReasonCode: "holdout", Items: []Item{}}, nil
+		}
+		if len(items) == 0 {
+			// Same outcome as the nightly job: an unranked treatment learner
+			// is stored with the non-personalised basis.
+			np := nonPersonalised(cands, true)
+			np.Arm = arm
+			return np, nil
 		}
 		return Slate{Basis: BasisPersonalised, Consent: ConsentView{Personalisation: true}, Arm: arm, ReasonCode: "personalised", Items: items}, nil
 	}
@@ -234,6 +283,13 @@ func Register(r chi.Router, d *app.Deps) {
 			State:   d.Queries,
 			Catalog: BundleCatalog{Source: &bundle.PgSource{DB: d.DB}},
 			Slates:  PgSlateStore{DB: d.DB},
+		}
+		// Without the salt an arm cannot be reproduced (the nightly job
+		// refuses too), so everyone keeps the non-personalised slate.
+		if salt := os.Getenv("REC_HOLDOUT_SALT"); salt != "" {
+			h.Svc.Personaliser = ScorePersonaliser{Pool: d.DB, Salt: salt}
+		} else {
+			h.Log.Warn("recommendations personalisation off", "err", ErrNoHoldoutSalt)
 		}
 	}
 	r.With(auth.RequireUser).Get("/me/recommendations", h.get)

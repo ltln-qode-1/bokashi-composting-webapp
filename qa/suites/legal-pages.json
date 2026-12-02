@@ -1,0 +1,122 @@
+{
+  "_about": "Legal pages (/terms, /privacy) happy path for epic BCW-421. Checks the legal heading and the draft notice render, using visible on role targets because text_present needs a run marker that static legal copy cannot carry. Text contrast of the notice (BCW-422 bk-accent-dark token) was verified by the ratio computation in BCW-422, not by QA: this runner cannot assert contrast, so there are no visual_match, style_match or style_audit checks. Pages are public, so no session or secrets are used.",
+  "schema_version": "1.1.0",
+  "run_id": "legal-pages",
+  "config": {
+    "base_url": "http://localhost:3000",
+    "parallelism": 1,
+    "video": "fail",
+    "default_timeout_ms": 15000
+  },
+  "namespace": {
+    "run_id": "legal-pages",
+    "email": "qa+legal-pages@gomu.ai",
+    "tag": "QA RUN legal-pages"
+  },
+  "scenarios": [
+    {
+      "name": "a visitor opens /terms and sees the title and draft notice",
+      "tags": [
+        "smoke",
+        "happy-path"
+      ],
+      "steps": [
+        {
+          "kind": "action",
+          "op": "navigate",
+          "intent": "open /terms as a signed-out visitor",
+          "url": "/terms"
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "the page is on the requested route",
+          "expected": {
+            "kind": "url_contains",
+            "url": "/terms"
+          }
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "the page heading shows the legal title",
+          "expected": {
+            "kind": "visible",
+            "target": {
+              "by": "role",
+              "role": "heading",
+              "name": "Điều khoản sử dụng",
+              "exact": true
+            }
+          }
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "the draft notice is shown",
+          "expected": {
+            "kind": "visible",
+            "target": {
+              "by": "role",
+              "role": "note",
+              "name": "Bản nháp: nội dung đang chờ rà soát pháp lý và có thể thay đổi.",
+              "exact": true
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "a visitor opens /privacy and sees the title and draft notice",
+      "tags": [
+        "smoke",
+        "happy-path"
+      ],
+      "steps": [
+        {
+          "kind": "action",
+          "op": "navigate",
+          "intent": "open /privacy as a signed-out visitor",
+          "url": "/privacy"
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "the page is on the requested route",
+          "expected": {
+            "kind": "url_contains",
+            "url": "/privacy"
+          }
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "the page heading shows the legal title",
+          "expected": {
+            "kind": "visible",
+            "target": {
+              "by": "role",
+              "role": "heading",
+              "name": "Chính sách quyền riêng tư",
+              "exact": true
+            }
+          }
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "the draft notice is shown",
+          "expected": {
+            "kind": "visible",
+            "target": {
+              "by": "role",
+              "role": "note",
+              "name": "Bản nháp: nội dung đang chờ rà soát pháp lý và có thể thay đổi.",
+              "exact": true
+            }
+          }
+        }
+      ]
+    }
+  ]
+}

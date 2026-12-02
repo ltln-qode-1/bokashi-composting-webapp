@@ -1,5 +1,5 @@
 {
-  "_about": "GET /api/me/recommendations as a signed-in user. Journey 1 reads the cold-start slate; journey 2 records progress and expects the seeded published tutorial back as continue_tutorial. Exact weights are not asserted.",
+  "_about": "GET /api/me/recommendations as a signed-in user. Journey 1 reads the cold-start slate; journey 2 grants personalisation consent and checks the slate is consistent: the QA app has no REC_HOLDOUT_SALT, so it builds no personaliser and every learner gets the non-personalised slate (basis, slate reasonCode and every item reasonCode are non_personalised) even with a grant. Personalised ranking (continue_tutorial, next_in_path, holdout arm) is not exercised by QA until REC_HOLDOUT_SALT is set in the QA app environment; it is covered only by the Go tests. Exact weights are not asserted.",
   "schema_version": "1.1.0",
   "run_id": "bcw-79-recommendations-api",
   "config": {
@@ -97,7 +97,7 @@
       ]
     },
     {
-      "name": "After recording a step the slate returns the seeded tutorial as a continue item",
+      "name": "After recording a step the slate is a consistent non-empty slate with known reason codes",
       "tags": [
         "recommendations",
         "api",
@@ -108,11 +108,21 @@
         {
           "kind": "action",
           "op": "api",
-          "intent": "read the seeded published tutorial and capture its id",
+          "intent": "read the seeded published tutorial through the content API and capture its id",
           "method": "GET",
-          "api_path": "/api/content/tutorials/{{secret:QA_SEED_published_tutorial_id}}",
+          "api_path": "/api/content/tutorials/{{secret:QA_SEED_PUBLISHED_TUTORIAL_ID}}",
           "capture": {
             "seed_tut": "$.id"
+          }
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "the content API returns the seeded tutorial",
+          "expected": {
+            "kind": "capture_equals",
+            "capture_name": "seed_tut",
+            "value": "{{secret:QA_SEED_PUBLISHED_TUTORIAL_ID}}"
           }
         },
         {
@@ -183,45 +193,93 @@
         {
           "kind": "action",
           "op": "api",
-          "intent": "read the slate after the activity",
+          "intent": "read the slate after the consent grant and the recorded step",
           "method": "GET",
           "api_path": "/api/me/recommendations",
           "capture": {
             "slate": "$",
-            "basis": "$.basis"
+            "basis": "$.basis",
+            "slate_reason": "$.reasonCode"
           }
         },
         {
           "kind": "assert",
           "op": "assert",
-          "intent": "the slate is personalised",
+          "intent": "without a personaliser the basis is non_personalised",
           "expected": {
             "kind": "capture_equals",
             "capture_name": "basis",
-            "value": "personalised"
+            "value": "non_personalised"
+          }
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "the slate reason code agrees with the basis",
+          "expected": {
+            "kind": "capture_equals",
+            "capture_name": "slate_reason",
+            "value": "non_personalised"
           }
         },
         {
           "kind": "action",
           "op": "transform",
-          "intent": "reason the slate gives for the seeded published tutorial",
+          "intent": "count the slate items",
           "from_capture": "slate",
-          "expr": "[.items[] | select(.contentId == $tid) | .reasonCode] | first",
+          "expr": "[.items[]] | length > 0",
           "capture": {
-            "tut_reason": "$"
-          },
-          "vars": {
-            "tid": "seed_tut"
+            "non_empty": "$"
           }
         },
         {
           "kind": "assert",
           "op": "assert",
-          "intent": "the seeded tutorial is a continue item",
+          "intent": "the slate is not empty",
           "expected": {
             "kind": "capture_equals",
-            "capture_name": "tut_reason",
-            "value": "continue_tutorial"
+            "capture_name": "non_empty",
+            "value": "true"
+          }
+        },
+        {
+          "kind": "action",
+          "op": "transform",
+          "intent": "count items whose reason code is not non_personalised",
+          "from_capture": "slate",
+          "expr": "[.items[] | select(.reasonCode != \"non_personalised\")] | length",
+          "capture": {
+            "bad_reasons": "$"
+          }
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "every item carries the non_personalised reason code",
+          "expected": {
+            "kind": "capture_equals",
+            "capture_name": "bad_reasons",
+            "value": "0"
+          }
+        },
+        {
+          "kind": "action",
+          "op": "transform",
+          "intent": "the personalisation flag the slate reports",
+          "from_capture": "slate",
+          "expr": "[.consent.personalisation] | first",
+          "capture": {
+            "consent_flag": "$"
+          }
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "the slate reports the standing grant",
+          "expected": {
+            "kind": "capture_equals",
+            "capture_name": "consent_flag",
+            "value": "true"
           }
         }
       ]

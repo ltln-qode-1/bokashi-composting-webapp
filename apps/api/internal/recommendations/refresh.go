@@ -18,22 +18,13 @@ const (
 	// RefreshJobName is the name of the nightly slate job (recs.refresh-slates).
 	RefreshJobName = "recs.refresh-slates"
 
-	// ArmTreatment and ArmHoldout are the rec_arm.arm values.
+	// ArmTreatment is a rec_arm.arm value; ArmHoldout is declared in branch.go.
 	ArmTreatment = "treatment"
-	ArmHoldout   = "holdout"
-
-	// BasisHoldout is the rec_slate.basis of a holdout learner's slate.
-	BasisHoldout = "holdout"
-
-	// SurfaceHome is the surface the nightly job writes slates for.
-	SurfaceHome = "home"
 
 	// HoldoutPercent is the share of learners (bucket < HoldoutPercent) in holdout.
 	HoldoutPercent = 10
 	// ActiveWindowDays is how far back step or FAQ activity makes a learner active.
 	ActiveWindowDays = 14
-	// SlateTTL is how long a slate lives past generated_at.
-	SlateTTL = 24 * time.Hour
 
 	// MaxAttempts and BaseBackoff are the retry policy: 3 attempts, 3000 ms,
 	// doubling after each failure.
@@ -111,7 +102,7 @@ func (j *RefreshJob) now() time.Time {
 }
 
 // RunOnce writes the slates for the UTC day of now in one transaction under an
-// advisory lock. A learner who already has a slate that day is left alone, so
+// advisory lock. A learner who already holds an unexpired slate is left alone, so
 // a second run changes nothing.
 func (j *RefreshJob) RunOnce(ctx context.Context) (RefreshResult, error) {
 	var res RefreshResult
@@ -119,7 +110,6 @@ func (j *RefreshJob) RunOnce(ctx context.Context) (RefreshResult, error) {
 		return res, ErrNoHoldoutSalt
 	}
 	now := j.now()
-	day := time.Date(now.Year(), now.Month(), now.Day(), 0, 0, 0, 0, time.UTC)
 
 	cands, err := j.Catalog.Candidates(ctx)
 	if err != nil {
@@ -142,7 +132,7 @@ func (j *RefreshJob) RunOnce(ctx context.Context) (RefreshResult, error) {
 	}
 
 	// Active learners with a standing personalisation grant and no profiling
-	// objection, who have no slate yet today. Everyone else is skipped: the
+	// objection, who hold no unexpired slate. Everyone else is skipped: the
 	// request path answers them the non-personalised slate, and no
 	// personalised data is derived for them here.
 	users, err := stringColumn(ctx, tx, `SELECT c.user_id FROM consent_current c
@@ -152,10 +142,10 @@ func (j *RefreshJob) RunOnce(ctx context.Context) (RefreshResult, error) {
 		      WHERE e.user_id = c.user_id AND e.event_name IN ('view_3d_step','click_faq_3d')
 		        AND e.event_ts >= $3 AND e.event_ts <= $4)
 		  AND NOT EXISTS (SELECT 1 FROM rec_slate s
-		      WHERE s.user_id = c.user_id AND s.surface = $5 AND s.generated_at >= $6)
+		      WHERE s.user_id = c.user_id AND s.surface = $5 AND s.expires_at > $6)
 		ORDER BY c.user_id`,
 		consent.PurposePersonalization, consent.Granted,
-		now.AddDate(0, 0, -ActiveWindowDays), now, SurfaceHome, day)
+		now.AddDate(0, 0, -ActiveWindowDays), now, Surface, now)
 	if err != nil {
 		return res, err
 	}
@@ -202,8 +192,12 @@ func (j *RefreshJob) RunOnce(ctx context.Context) (RefreshResult, error) {
 				basis = BasisNonPersonalised
 			}
 		}
-		if err := writeSlate(ctx, tx, u, basis, items, now); err != nil {
+		written, err := storeSlate(ctx, tx, u, basis, items, now)
+		if err != nil {
 			return res, fmt.Errorf("slate %s: %w", u, err)
+		}
+		if !written {
+			continue
 		}
 		res.Slates++
 		if basis == BasisHoldout {
@@ -211,28 +205,6 @@ func (j *RefreshJob) RunOnce(ctx context.Context) (RefreshResult, error) {
 		}
 	}
 	return res, tx.Commit(ctx)
-}
-
-func writeSlate(ctx context.Context, tx pgx.Tx, userID, basis string, items []Item, now time.Time) error {
-	var id string
-	if err := tx.QueryRow(ctx, `INSERT INTO rec_slate (user_id, surface, basis, generated_at, expires_at)
-		VALUES ($1, $2, $3, $4, $5) RETURNING slate_id::text`,
-		userID, SurfaceHome, basis, now, now.Add(SlateTTL)).Scan(&id); err != nil {
-		return err
-	}
-	for i, it := range items {
-		reason := it.ReasonCode
-		if basis != BasisPersonalised {
-			reason = ReasonNonPersonalised
-		}
-		if _, err := tx.Exec(ctx, `INSERT INTO rec_slate_item
-			(slate_id, user_id, content_type, content_id, content_version, slot_rank, reason_code)
-			VALUES ($1::uuid, $2, $3, $4, $5, $6, $7)`,
-			id, userID, it.ContentType, it.ContentID, it.ContentVersion, i+1, reason); err != nil {
-			return err
-		}
-	}
-	return nil
 }
 
 func armsOf(ctx context.Context, tx pgx.Tx, users []string) (map[string]string, error) {

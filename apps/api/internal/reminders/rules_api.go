@@ -69,12 +69,15 @@ type Step struct {
 
 // Definition is the immutable body of a rule version. Threshold, MaxPerDay and
 // MinGapHours may be null while the rule is disabled; an enabled rule needs all
-// three.
+// three. ThresholdHours (incomplete-step rules) and ThresholdDays (inactivity
+// rules) are read by the reminder scans, which skip a rule where they are null.
 type Definition struct {
-	Threshold   *float64 `json:"threshold"`
-	MaxPerDay   *int     `json:"maxPerDay"`
-	MinGapHours *int     `json:"minGapHours"`
-	Sequence    []Step   `json:"sequence"`
+	Threshold      *float64 `json:"threshold"`
+	MaxPerDay      *int     `json:"maxPerDay"`
+	MinGapHours    *int     `json:"minGapHours"`
+	ThresholdHours *float64 `json:"thresholdHours,omitempty"`
+	ThresholdDays  *int     `json:"thresholdDays,omitempty"`
+	Sequence       []Step   `json:"sequence"`
 }
 
 // Validate checks the definition. When enabled it also requires the threshold
@@ -91,7 +94,9 @@ func (d Definition) Validate(enabled bool) error {
 	}
 	if (d.Threshold != nil && *d.Threshold < 0) ||
 		(d.MaxPerDay != nil && *d.MaxPerDay < 1) ||
-		(d.MinGapHours != nil && *d.MinGapHours < 0) {
+		(d.MinGapHours != nil && *d.MinGapHours < 0) ||
+		(d.ThresholdHours != nil && *d.ThresholdHours < 0) ||
+		(d.ThresholdDays != nil && *d.ThresholdDays < 0) {
 		return &CodedError{http.StatusBadRequest, CodeInvalidRequest}
 	}
 	if !enabled {

@@ -43,6 +43,7 @@ import (
 	"github.com/ltln/bokashi-composting-webapp/apps/api/internal/store"
 	"github.com/ltln/bokashi-composting-webapp/apps/api/internal/funnelrollup"
 	"github.com/ltln/bokashi-composting-webapp/apps/api/internal/partitions"
+	"github.com/ltln/bokashi-composting-webapp/apps/api/internal/reminderscan"
 	"github.com/ltln/bokashi-composting-webapp/apps/api/internal/segmentdaily"
 	"github.com/ltln/bokashi-composting-webapp/apps/api/internal/recommendations"
 	"github.com/ltln/bokashi-composting-webapp/apps/api/internal/streakclose"
@@ -119,6 +120,7 @@ func serve(ctx context.Context, cfg config.Config, log *slog.Logger) error {
 		go (&segmentdaily.Job{
 			Pool: pool, Log: log, Hour: cfg.SegmentDailyHour, Minute: cfg.SegmentDailyMinute,
 		}).Run(ctx)
+		go (&reminderscan.Job{Pool: pool, Log: log}).Run(ctx)
 		go (&recommendations.RefreshJob{
 			Pool: pool, Log: log, Catalog: recommendations.BundleCatalog{Source: &bundle.PgSource{DB: pool}},
 			HoldoutSalt: cfg.RecHoldoutSalt, Hour: cfg.RecRefreshHour, Minute: cfg.RecRefreshMinute,

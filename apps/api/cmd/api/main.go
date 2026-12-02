@@ -29,6 +29,7 @@ import (
 
 	"github.com/ltln/bokashi-composting-webapp/apps/api/db"
 	"github.com/ltln/bokashi-composting-webapp/apps/api/internal/audit"
+	"github.com/ltln/bokashi-composting-webapp/apps/api/internal/bundle"
 	"github.com/ltln/bokashi-composting-webapp/apps/api/internal/app"
 	"github.com/ltln/bokashi-composting-webapp/apps/api/internal/config"
 	"github.com/ltln/bokashi-composting-webapp/apps/api/internal/consentjobs"
@@ -42,6 +43,7 @@ import (
 	"github.com/ltln/bokashi-composting-webapp/apps/api/internal/funnelrollup"
 	"github.com/ltln/bokashi-composting-webapp/apps/api/internal/partitions"
 	"github.com/ltln/bokashi-composting-webapp/apps/api/internal/segmentdaily"
+	"github.com/ltln/bokashi-composting-webapp/apps/api/internal/recommendations"
 	"github.com/ltln/bokashi-composting-webapp/apps/api/internal/streakclose"
 	"github.com/ltln/bokashi-composting-webapp/apps/api/internal/faqs"
 	"github.com/ltln/bokashi-composting-webapp/apps/api/internal/tutorials"
@@ -114,6 +116,10 @@ func serve(ctx context.Context, cfg config.Config, log *slog.Logger) error {
 		}).Run(ctx)
 		go (&segmentdaily.Job{
 			Pool: pool, Log: log, Hour: cfg.SegmentDailyHour, Minute: cfg.SegmentDailyMinute,
+		}).Run(ctx)
+		go (&recommendations.RefreshJob{
+			Pool: pool, Log: log, Catalog: recommendations.BundleCatalog{Source: &bundle.PgSource{DB: pool}},
+			HoldoutSalt: cfg.RecHoldoutSalt, Hour: cfg.RecRefreshHour, Minute: cfg.RecRefreshMinute,
 		}).Run(ctx)
 		deps.RollupHealth = &rolluphealth.Monitor{
 			Pool: pool, Log: log, Alerter: rolluphealth.NoopAlerter{},

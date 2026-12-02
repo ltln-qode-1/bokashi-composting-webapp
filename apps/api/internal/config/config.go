@@ -54,6 +54,12 @@ type Config struct {
 	SegmentDailyHour   int // SEGMENT_DAILY_AT (HH:MM, UTC), default 03:30
 	SegmentDailyMinute int
 
+	// RecHoldoutSalt salts the holdout bucket hash; the slate job refuses to
+	// run without it. RecRefreshHour and RecRefreshMinute are its UTC start.
+	RecHoldoutSalt   string // REC_HOLDOUT_SALT, no default
+	RecRefreshHour   int    // REC_REFRESH_AT (HH:MM, UTC), default 04:00
+	RecRefreshMinute int
+
 	// InternalServiceToken is the bearer token of service-to-service routes
 	// under /internal. Empty disables them: every request gets 401.
 	InternalServiceToken string // INTERNAL_SERVICE_TOKEN, no default
@@ -113,6 +119,15 @@ func Load() (Config, error) {
 			return Config{}, fmt.Errorf("SEGMENT_DAILY_AT: want HH:MM, got %q", v)
 		}
 		c.SegmentDailyHour, c.SegmentDailyMinute = t.Hour(), t.Minute()
+	}
+	c.RecHoldoutSalt = os.Getenv("REC_HOLDOUT_SALT")
+	c.RecRefreshHour, c.RecRefreshMinute = 4, 0
+	if v := getenv("REC_REFRESH_AT", ""); v != "" {
+		t, err := time.Parse("15:04", v)
+		if err != nil {
+			return Config{}, fmt.Errorf("REC_REFRESH_AT: want HH:MM, got %q", v)
+		}
+		c.RecRefreshHour, c.RecRefreshMinute = t.Hour(), t.Minute()
 	}
 	c.RollupHealthEvery = getenvDuration("ROLLUP_HEALTH_CHECK_INTERVAL", 5*time.Minute)
 	c.RollupHealthExpected = getenvDuration("ROLLUP_HEALTH_EXPECTED_INTERVAL", 24*time.Hour)

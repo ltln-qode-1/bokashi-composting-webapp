@@ -113,9 +113,8 @@ export function validationDetails(err: unknown): ValidationDetail[] | null {
 
 /** Display label for a field path; falls back to the nearest known parent. */
 export function fieldName(path: string): string {
-  const names = gamification.editor.fieldNames;
-  const flat = path.replace(/\[\d+\]/g, "");
-  let p = flat;
+  const names: Readonly<Record<string, string | undefined>> = gamification.editor.fieldNames;
+  let p: string = path.replace(/\[\d+\]/g, "");
   while (p) {
     const name = names[p];
     if (name) return name;

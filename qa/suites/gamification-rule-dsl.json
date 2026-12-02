@@ -1,0 +1,201 @@
+{
+  "_about": "Epic BCW-38 rule DSL through the admin API: a challenge window longer than 366 days is rejected with validation_failed on body.window, and a challenge draft with a valid window is accepted and reads back. Plain badge create/publish/disable is covered by bcw-85-gamification-rules-admin-api.",
+  "schema_version": "1.1.0",
+  "run_id": "gamification-rule-dsl",
+  "config": {
+    "base_url": "http://localhost:3000",
+    "parallelism": 1,
+    "video": "fail",
+    "default_timeout_ms": 15000
+  },
+  "namespace": {
+    "run_id": "gamification-rule-dsl",
+    "email": "qa+gamification-rule-dsl@example.com",
+    "tag": "QA RUN gamification-rule-dsl"
+  },
+  "scenarios": [
+    {
+      "name": "Admin posts a rule with a window over 366 days and gets the validation error",
+      "tags": [
+        "gamification",
+        "admin",
+        "api",
+        "dsl"
+      ],
+      "session": true,
+      "steps": [
+        {
+          "kind": "action",
+          "op": "api",
+          "intent": "admin posts a challenge whose window is 396 days",
+          "method": "POST",
+          "api_path": "/api/admin/gamification/rules",
+          "body": {
+            "body": {
+              "id": "qa433-long-{{run_id}}",
+              "version": 1,
+              "dsl": "1",
+              "kind": "challenge",
+              "event": "step_complete",
+              "condition": {
+                "type": "count",
+                "metric": "count",
+                "min": 2
+              },
+              "window": {
+                "startsAt": "2026-01-01T00:00:00Z",
+                "endsAt": "2027-02-01T00:00:00Z"
+              },
+              "reward": {
+                "type": "badge",
+                "badgeId": "qa433-badge"
+              },
+              "repeatability": "once"
+            }
+          },
+          "status": 422,
+          "capture": {
+            "err": "$.error",
+            "path": "$.details[0].path"
+          },
+          "headers": {
+            "Origin": "{{secret:QA_BASE_URL}}"
+          }
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "the API reports a validation failure",
+          "expected": {
+            "kind": "capture_equals",
+            "capture_name": "err",
+            "value": "validation_failed"
+          }
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "the error points at the window",
+          "expected": {
+            "kind": "capture_equals",
+            "capture_name": "path",
+            "value": "body.window"
+          }
+        }
+      ]
+    },
+    {
+      "name": "Admin posts a valid windowed draft and reads it back",
+      "tags": [
+        "gamification",
+        "admin",
+        "api",
+        "dsl",
+        "happy-path"
+      ],
+      "session": true,
+      "steps": [
+        {
+          "kind": "action",
+          "op": "api",
+          "intent": "admin posts a challenge whose window is 30 days",
+          "method": "POST",
+          "api_path": "/api/admin/gamification/rules",
+          "body": {
+            "body": {
+              "id": "qa433-ok-{{run_id}}",
+              "version": 1,
+              "dsl": "1",
+              "kind": "challenge",
+              "event": "step_complete",
+              "condition": {
+                "type": "count",
+                "metric": "count",
+                "min": 2
+              },
+              "window": {
+                "startsAt": "2026-01-01T00:00:00Z",
+                "endsAt": "2026-01-31T00:00:00Z"
+              },
+              "reward": {
+                "type": "badge",
+                "badgeId": "qa433-badge"
+              },
+              "repeatability": "once"
+            }
+          },
+          "capture": {
+            "rule_id": "$.id",
+            "kind": "$.kind",
+            "draft": "$.draftVersion"
+          },
+          "headers": {
+            "Origin": "{{secret:QA_BASE_URL}}"
+          }
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "the rule is a challenge",
+          "expected": {
+            "kind": "capture_equals",
+            "capture_name": "kind",
+            "value": "challenge"
+          }
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "it starts as draft v1",
+          "expected": {
+            "kind": "capture_equals",
+            "capture_name": "draft",
+            "value": "1"
+          }
+        },
+        {
+          "kind": "action",
+          "op": "api",
+          "intent": "admin reads the rule back",
+          "method": "GET",
+          "api_path": "/api/admin/gamification/rules/{{rule_id}}",
+          "capture": {
+            "key": "$.key",
+            "v_status": "$.versions[0].status",
+            "v_ends": "$.versions[0].body.window.endsAt"
+          }
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "the stored key is ours",
+          "expected": {
+            "kind": "capture_equals",
+            "capture_name": "key",
+            "value": "qa433-ok-{{run_id}}"
+          }
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "the stored version is a draft",
+          "expected": {
+            "kind": "capture_equals",
+            "capture_name": "v_status",
+            "value": "draft"
+          }
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "the stored window end is kept",
+          "expected": {
+            "kind": "capture_equals",
+            "capture_name": "v_ends",
+            "value": "2026-01-31T00:00:00Z"
+          }
+        }
+      ]
+    }
+  ]
+}

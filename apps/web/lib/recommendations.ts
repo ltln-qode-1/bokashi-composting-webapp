@@ -40,7 +40,7 @@ export function resolveItem(item: SlateItem, locale: Locale): SlateView | null {
   }
   const faq = getFaqs(locale).find((f) => f.slug === item.contentId);
   if (!faq) return null;
-  return { recId: recIdOf(item), item, title: faq.title, href: `/faq/${faq.slug}` };
+  return { recId: recIdOf(item), item, title: faq.listTitle, href: `/faq/${faq.slug}` };
 }
 
 /** The static in-app list: every setup step, then every FAQ. */

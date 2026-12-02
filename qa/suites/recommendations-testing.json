@@ -1,0 +1,156 @@
+{
+  "_about": "Epic BCW-141 (testing: Recommendations). The learner API cannot record a completion of the seeded published tutorial (QA_SEED_RECS_PUB_TUTORIAL_ID): PUT /api/me/progress/{item} only takes the fixed setup_*/faq_* items, POST /api/events has no step_completed or tutorial_completed type, and learner_completions is written only by the queue projection. So this suite covers the closest outcome the API allows: a step fully completed through the progress API (setup_2, 4 of 4 sub-steps) is reported completed by /api/me/progress and is absent from a non-empty, reason-coded personalised slate. recs-jobs.json only checks a partially done setup_1.",
+  "schema_version": "1.1.0",
+  "run_id": "recommendations-testing",
+  "config": {
+    "base_url": "http://localhost:3000",
+    "parallelism": 1,
+    "video": "fail",
+    "default_timeout_ms": 15000
+  },
+  "namespace": {
+    "run_id": "recommendations-testing",
+    "email": "qa+recommendations-testing@example.com",
+    "tag": "QA RUN recommendations-testing"
+  },
+  "scenarios": [
+    {
+      "name": "A learner with a grant who completed a step does not see it recommended",
+      "tags": ["recommendations", "api", "happy-path"],
+      "session": true,
+      "steps": [
+        {
+          "kind": "action",
+          "op": "api",
+          "intent": "read the current policy version",
+          "method": "GET",
+          "api_path": "/api/me/consent",
+          "capture": { "policy_version": "$.policyVersion" }
+        },
+        {
+          "kind": "action",
+          "op": "api",
+          "intent": "grant personalisation",
+          "method": "PUT",
+          "api_path": "/api/me/consent",
+          "headers": { "Origin": "{{secret:QA_BASE_URL}}" },
+          "body": {
+            "policyVersion": "{{policy_version}}",
+            "source": "api",
+            "decisions": { "personalization": "granted" }
+          },
+          "status": 200
+        },
+        {
+          "kind": "action",
+          "op": "api",
+          "intent": "complete every sub-step of setup_2",
+          "method": "PUT",
+          "api_path": "/api/me/progress/setup_2",
+          "headers": { "Origin": "{{secret:QA_BASE_URL}}" },
+          "body": { "substepsDone": 4 },
+          "status": 200,
+          "capture": { "item_completed": "$.completed" }
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "the step is stored as completed",
+          "expected": {
+            "kind": "capture_equals",
+            "capture_name": "item_completed",
+            "value": "true"
+          }
+        },
+        {
+          "kind": "action",
+          "op": "api",
+          "intent": "read the progress overview",
+          "method": "GET",
+          "api_path": "/api/me/progress",
+          "capture": { "overview_items": "$.items" }
+        },
+        {
+          "kind": "action",
+          "op": "transform",
+          "intent": "completed flag of setup_2 in the overview",
+          "from_capture": "overview_items",
+          "expr": "[.[] | select(.item == \"setup_2\") | .completed] | first",
+          "capture": { "overview_completed": "$" }
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "the overview reports setup_2 completed",
+          "expected": {
+            "kind": "capture_equals",
+            "capture_name": "overview_completed",
+            "value": "true"
+          }
+        },
+        {
+          "kind": "action",
+          "op": "api",
+          "intent": "read the recommendation slate",
+          "method": "GET",
+          "api_path": "/api/me/recommendations",
+          "capture": { "slate": "$" }
+        },
+        {
+          "kind": "action",
+          "op": "transform",
+          "intent": "is the slate non-empty",
+          "from_capture": "slate",
+          "expr": "(.items | length) > 0",
+          "capture": { "non_empty": "$" }
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "the slate has items",
+          "expected": {
+            "kind": "capture_equals",
+            "capture_name": "non_empty",
+            "value": "true"
+          }
+        },
+        {
+          "kind": "action",
+          "op": "transform",
+          "intent": "count items missing a reason code",
+          "from_capture": "slate",
+          "expr": "[.items[] | select((.reasonCode // \"\") == \"\")] | length",
+          "capture": { "no_reason": "$" }
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "every item carries a reason code",
+          "expected": {
+            "kind": "capture_equals",
+            "capture_name": "no_reason",
+            "value": "0"
+          }
+        },
+        {
+          "kind": "action",
+          "op": "transform",
+          "intent": "count slate items that are the completed step",
+          "from_capture": "slate",
+          "expr": "[.items[] | select(.contentId == \"setup_2\")] | length",
+          "capture": { "completed_in_slate": "$" }
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "the completed step is excluded from the slate",
+          "expected": {
+            "kind": "capture_equals",
+            "capture_name": "completed_in_slate",
+            "value": "0"
+          }
+        }
+      ]
+    }
+  ]
+}

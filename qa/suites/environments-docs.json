@@ -1,0 +1,42 @@
+{
+  "_about": "Epic BCW-100 only adds docs/environments.md. This suite checks the behaviour the doc describes for its deploy check: the /login page loads. The admin-only /api/health/rollups route is not run because the validator accepts only a boolean session, not an admin role.",
+  "schema_version": "1.1.0",
+  "run_id": "environments-docs",
+  "config": {
+    "base_url": "http://localhost:3000",
+    "parallelism": 1,
+    "video": "fail",
+    "default_timeout_ms": 15000
+  },
+  "namespace": {
+    "run_id": "environments-docs",
+    "email": "qa+environments-docs@example.com",
+    "tag": "QA RUN environments-docs"
+  },
+  "scenarios": [
+    {
+      "name": "The sign-in page loads",
+      "tags": [
+        "smoke",
+        "happy-path"
+      ],
+      "steps": [
+        {
+          "kind": "action",
+          "op": "navigate",
+          "intent": "open the login page the doc names as the deploy health check",
+          "url": "/login"
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "the browser is on the login page",
+          "expected": {
+            "kind": "url_contains",
+            "url": "/login"
+          }
+        }
+      ]
+    }
+  ]
+}

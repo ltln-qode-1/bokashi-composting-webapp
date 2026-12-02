@@ -1,5 +1,5 @@
 {
-  "_about": "Legal pages (/terms, /privacy) happy path for epic BCW-421. Checks the legal heading and the draft notice render, using visible on role targets because text_present needs a run marker that static legal copy cannot carry. Text contrast of the notice (BCW-422 bk-accent-dark token) was verified by the ratio computation in BCW-422, not by QA: this runner cannot assert contrast, so there are no visual_match, style_match or style_audit checks. Pages are public, so no session or secrets are used.",
+  "_about": "Legal pages (/terms, /privacy) happy path for epic BCW-421. Checks the legal heading and the draft notice render (the notice is a p role=note, which takes no accessible name from content, so it is found by its exact visible text), using visible on role and text targets because text_present needs a run marker that static legal copy cannot carry. Text contrast of the notice (BCW-422 bk-accent-dark token) was verified by the ratio computation in BCW-422, not by QA: this runner cannot assert contrast, so there are no visual_match, style_match or style_audit checks. Pages are public, so no session or secrets are used.",
   "schema_version": "1.1.0",
   "run_id": "legal-pages",
   "config": {
@@ -57,8 +57,7 @@
           "expected": {
             "kind": "visible",
             "target": {
-              "by": "role",
-              "role": "note",
+              "by": "text",
               "name": "Bản nháp: nội dung đang chờ rà soát pháp lý và có thể thay đổi.",
               "exact": true
             }
@@ -109,8 +108,7 @@
           "expected": {
             "kind": "visible",
             "target": {
-              "by": "role",
-              "role": "note",
+              "by": "text",
               "name": "Bản nháp: nội dung đang chờ rà soát pháp lý và có thể thay đổi.",
               "exact": true
             }

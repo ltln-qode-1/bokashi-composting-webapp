@@ -321,6 +321,24 @@ func ScoreRanker(ctx context.Context, tx pgx.Tx, now time.Time, users []string, 
 	if err := rows.Err(); err != nil {
 		return nil, err
 	}
+	done, err := tx.Query(ctx, `SELECT user_id, tutorial_id FROM learner_completions
+		WHERE user_id = ANY($1) AND kind = 'tutorial_completed'`, users)
+	if err != nil {
+		return nil, err
+	}
+	defer done.Close()
+	for done.Next() {
+		var u, tut string
+		if err := done.Scan(&u, &tut); err != nil {
+			return nil, err
+		}
+		if in := inputs[u]; in != nil {
+			in.CompletedTutorials[tut] = true
+		}
+	}
+	if err := done.Err(); err != nil {
+		return nil, err
+	}
 	for u, in := range inputs {
 		out[u] = Score(*in)
 	}

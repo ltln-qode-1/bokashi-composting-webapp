@@ -39,7 +39,7 @@ const (
 	MaxLimit      = 10
 	ColdStartDays = 14
 
-	maxPerTag        = 2
+	maxPerTag         = 2
 	maxFAQPerTutorial = 1
 )
 

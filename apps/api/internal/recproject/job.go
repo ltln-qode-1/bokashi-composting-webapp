@@ -112,7 +112,7 @@ ON CONFLICT DO NOTHING`
 
 	holdClicks = `
 INSERT INTO rec_click_hold (event_id, impression_id, user_id, occurred_at, held_at)
-SELECT x.event_id, x.impression_id, x.user_id, x.occurred_at, $3
+SELECT x.event_id, x.impression_id, x.user_id, x.occurred_at, $3::timestamptz
 FROM (` + clickWindow + `) x
 WHERE NOT EXISTS (SELECT 1 FROM rec_impressions im WHERE im.impression_id = x.impression_id)
 ON CONFLICT DO NOTHING`

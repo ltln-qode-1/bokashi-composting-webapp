@@ -1,0 +1,64 @@
+{
+  "_about": "Epic BCW-87 preferences journey: a signed-in learner reads, changes and re-reads /api/me/notification-preferences. Happy path only; the field-level cases live in bcw-87-notification-preferences-api.json.",
+  "schema_version": "1.1.0",
+  "run_id": "notification-preferences",
+  "config": {
+    "base_url": "http://localhost:3000",
+    "parallelism": 1,
+    "video": "fail",
+    "default_timeout_ms": 15000
+  },
+  "namespace": {
+    "run_id": "notification-preferences",
+    "email": "qa+notification-preferences@example.com",
+    "tag": "QA RUN notification-preferences"
+  },
+  "scenarios": [
+    {
+      "name": "A signed-in learner changes their timezone and the server stores it",
+      "tags": ["notification-preferences", "api", "happy-path"],
+      "session": true,
+      "steps": [
+        {
+          "kind": "action",
+          "op": "api",
+          "intent": "read the learner's notification preferences",
+          "method": "GET",
+          "api_path": "/api/me/notification-preferences",
+          "status": 200,
+          "capture": { "before_enabled": "$.notificationsEnabled" }
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "notifications are on before any change",
+          "expected": { "kind": "capture_equals", "capture_name": "before_enabled", "value": "true" }
+        },
+        {
+          "kind": "action",
+          "op": "api",
+          "intent": "change the timezone preference",
+          "method": "PUT",
+          "api_path": "/api/me/notification-preferences",
+          "status": 200,
+          "body": { "timezone": "Asia/Tokyo" }
+        },
+        {
+          "kind": "action",
+          "op": "api",
+          "intent": "read the preferences back",
+          "method": "GET",
+          "api_path": "/api/me/notification-preferences",
+          "status": 200,
+          "capture": { "after_tz": "$.timezone" }
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "the server stored the new timezone",
+          "expected": { "kind": "capture_equals", "capture_name": "after_tz", "value": "Asia/Tokyo" }
+        }
+      ]
+    }
+  ]
+}

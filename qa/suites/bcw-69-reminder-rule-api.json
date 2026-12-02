@@ -1,7 +1,7 @@
 {
   "_about": "Epic BCW-69 left no card text in the repo; the closest reachable surface is the admin reminder-rule API. This suite drives create, publish a new version and disable as an admin, checking each observable outcome. If BCW-69 shipped no HTTP behavior, this is the smallest honest suite.",
   "schema_version": "1.1.0",
-  "run_id": "bcw-322-reminder-rule-api",
+  "run_id": "bcw-69-reminder-rule-api",
   "config": {
     "base_url": "http://localhost:3000",
     "parallelism": 1,
@@ -9,9 +9,9 @@
     "default_timeout_ms": 15000
   },
   "namespace": {
-    "run_id": "bcw-322-reminder-rule-api",
-    "email": "qa+bcw-322-reminder-rule-api@example.com",
-    "tag": "QA RUN bcw-322-reminder-rule-api"
+    "run_id": "bcw-69-reminder-rule-api",
+    "email": "qa+bcw-69-reminder-rule-api@example.com",
+    "tag": "QA RUN bcw-69-reminder-rule-api"
   },
   "scenarios": [
     {

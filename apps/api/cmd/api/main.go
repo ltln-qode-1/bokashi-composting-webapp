@@ -46,6 +46,7 @@ import (
 	"github.com/ltln/bokashi-composting-webapp/apps/api/internal/reminderscan"
 	"github.com/ltln/bokashi-composting-webapp/apps/api/internal/segmentdaily"
 	"github.com/ltln/bokashi-composting-webapp/apps/api/internal/recommendations"
+	"github.com/ltln/bokashi-composting-webapp/apps/api/internal/remindersend"
 	"github.com/ltln/bokashi-composting-webapp/apps/api/internal/streakclose"
 	"github.com/ltln/bokashi-composting-webapp/apps/api/internal/faqs"
 	"github.com/ltln/bokashi-composting-webapp/apps/api/internal/tutorials"
@@ -134,6 +135,7 @@ func serve(ctx context.Context, cfg config.Config, log *slog.Logger) error {
 		}
 		go deps.RollupHealth.Run(ctx)
 		go (&ruleworker.Worker{Pool: pool, Log: log}).Run(ctx)
+		go (&remindersend.Job{Pool: pool, Log: log}).Run(ctx)
 		bundleWorker := &contentbundle.Worker{
 			Queue: contentbundle.PgQueue{DB: pool}, Source: contentbundle.PgSource{DB: pool},
 			Store: contentbundle.PgStore{DB: pool}, Log: log,

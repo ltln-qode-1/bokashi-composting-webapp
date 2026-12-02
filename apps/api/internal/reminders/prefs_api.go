@@ -337,6 +337,15 @@ WHERE user_id = $1 ORDER BY category, channel`, userID)
 	return p, rows.Err()
 }
 
+// LoadPrefs reads a learner's preferences through q, for callers that already
+// hold a transaction. A learner with no rows gets the defaults.
+func LoadPrefs(ctx context.Context, q interface {
+	Query(ctx context.Context, sql string, args ...any) (pgx.Rows, error)
+	QueryRow(ctx context.Context, sql string, args ...any) pgx.Row
+}, userID string) (Prefs, error) {
+	return loadPrefs(ctx, q, userID)
+}
+
 // Get returns the stored preferences, or the defaults for a new learner.
 func (s PgPrefsStore) Get(ctx context.Context, userID string) (Prefs, error) {
 	return loadPrefs(ctx, s.DB, userID)

@@ -1,0 +1,377 @@
+{
+  "_about": "Epic BCW-85 gamification-rules admin API happy paths: create and read back, publish and list, disable. The API has no enabled flag, so disable is the soft-delete route (DELETE), read back as 404 rule_not_found and absent from the list.",
+  "schema_version": "1.1.0",
+  "run_id": "bcw-85-gamification-rules-admin-api",
+  "config": {
+    "base_url": "http://localhost:3000",
+    "parallelism": 1,
+    "video": "fail",
+    "default_timeout_ms": 15000
+  },
+  "namespace": {
+    "run_id": "bcw-85-gamification-rules-admin-api",
+    "email": "qa+bcw-85-gamification-rules-admin-api@example.com",
+    "tag": "QA RUN bcw-85-gamification-rules-admin-api"
+  },
+  "scenarios": [
+    {
+      "name": "Admin creates a gamification rule and reads it back",
+      "tags": [
+        "gamification",
+        "admin",
+        "api",
+        "happy-path"
+      ],
+      "session": true,
+      "steps": [
+        {
+          "kind": "action",
+          "op": "api",
+          "intent": "admin creates a badge rule",
+          "method": "POST",
+          "api_path": "/api/admin/gamification/rules",
+          "body": {
+            "body": {
+              "id": "qa406-create-{{run_id}}",
+              "version": 1,
+              "dsl": "1",
+              "kind": "badge",
+              "event": "step_complete",
+              "condition": {
+                "type": "count",
+                "metric": "count",
+                "min": 3
+              },
+              "reward": {
+                "type": "badge",
+                "badgeId": "qa406-badge"
+              },
+              "repeatability": "once"
+            }
+          },
+          "capture": {
+            "rule_id": "$.id",
+            "kind": "$.kind",
+            "draft": "$.draftVersion",
+            "current": "$.currentVersion"
+          },
+          "headers": {
+            "Origin": "{{secret:QA_BASE_URL}}"
+          }
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "the rule is a badge",
+          "expected": {
+            "kind": "capture_equals",
+            "capture_name": "kind",
+            "value": "badge"
+          }
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "it starts as draft v1",
+          "expected": {
+            "kind": "capture_equals",
+            "capture_name": "draft",
+            "value": "1"
+          }
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "nothing is published yet",
+          "expected": {
+            "kind": "capture_equals",
+            "capture_name": "current",
+            "value": "0"
+          }
+        },
+        {
+          "kind": "action",
+          "op": "api",
+          "intent": "admin reads the rule back",
+          "method": "GET",
+          "api_path": "/api/admin/gamification/rules/{{rule_id}}",
+          "capture": {
+            "key": "$.key",
+            "v_status": "$.versions[0].status",
+            "v_min": "$.versions[0].body.condition.min"
+          }
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "the stored key is ours",
+          "expected": {
+            "kind": "capture_equals",
+            "capture_name": "key",
+            "value": "qa406-create-{{run_id}}"
+          }
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "the stored version is a draft",
+          "expected": {
+            "kind": "capture_equals",
+            "capture_name": "v_status",
+            "value": "draft"
+          }
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "the stored threshold is 3",
+          "expected": {
+            "kind": "capture_equals",
+            "capture_name": "v_min",
+            "value": "3"
+          }
+        }
+      ]
+    },
+    {
+      "name": "Admin publishes a rule and the new version shows in the list",
+      "tags": [
+        "gamification",
+        "admin",
+        "api",
+        "happy-path"
+      ],
+      "session": true,
+      "setup": [
+        {
+          "kind": "action",
+          "op": "api",
+          "intent": "admin creates the rule to start from",
+          "method": "POST",
+          "api_path": "/api/admin/gamification/rules",
+          "body": {
+            "body": {
+              "id": "qa406-publish-{{run_id}}",
+              "version": 1,
+              "dsl": "1",
+              "kind": "badge",
+              "event": "step_complete",
+              "condition": {
+                "type": "count",
+                "metric": "count",
+                "min": 3
+              },
+              "reward": {
+                "type": "badge",
+                "badgeId": "qa406-badge"
+              },
+              "repeatability": "once"
+            }
+          },
+          "capture": {
+            "rule_id": "$.id"
+          },
+          "headers": {
+            "Origin": "{{secret:QA_BASE_URL}}"
+          }
+        }
+      ],
+      "steps": [
+        {
+          "kind": "action",
+          "op": "api",
+          "intent": "admin publishes the draft",
+          "method": "POST",
+          "api_path": "/api/admin/gamification/rules/{{rule_id}}/publish",
+          "capture": {
+            "pub_current": "$.currentVersion",
+            "pub_draft": "$.draftVersion"
+          },
+          "headers": {
+            "Origin": "{{secret:QA_BASE_URL}}"
+          }
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "version 1 is live",
+          "expected": {
+            "kind": "capture_equals",
+            "capture_name": "pub_current",
+            "value": "1"
+          }
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "no draft remains",
+          "expected": {
+            "kind": "capture_equals",
+            "capture_name": "pub_draft",
+            "value": "0"
+          }
+        },
+        {
+          "kind": "action",
+          "op": "api",
+          "intent": "admin lists rules",
+          "method": "GET",
+          "api_path": "/api/admin/gamification/rules",
+          "capture": {
+            "items": "$.items"
+          }
+        },
+        {
+          "kind": "action",
+          "op": "transform",
+          "intent": "pick our rule from the list",
+          "from_capture": "items",
+          "expr": "[.[] | select(.key == \"qa406-publish-{{run_id}}\")] | .[0].currentVersion",
+          "capture": {
+            "listed_current": "$"
+          }
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "the list shows our rule at published version 1",
+          "expected": {
+            "kind": "capture_equals",
+            "capture_name": "listed_current",
+            "value": "1"
+          }
+        }
+      ]
+    },
+    {
+      "name": "Admin disables a rule and it reads back as gone",
+      "tags": [
+        "gamification",
+        "admin",
+        "api",
+        "happy-path"
+      ],
+      "session": true,
+      "setup": [
+        {
+          "kind": "action",
+          "op": "api",
+          "intent": "admin creates the rule to start from",
+          "method": "POST",
+          "api_path": "/api/admin/gamification/rules",
+          "body": {
+            "body": {
+              "id": "qa406-disable-{{run_id}}",
+              "version": 1,
+              "dsl": "1",
+              "kind": "badge",
+              "event": "step_complete",
+              "condition": {
+                "type": "count",
+                "metric": "count",
+                "min": 3
+              },
+              "reward": {
+                "type": "badge",
+                "badgeId": "qa406-badge"
+              },
+              "repeatability": "once"
+            }
+          },
+          "capture": {
+            "rule_id": "$.id"
+          },
+          "headers": {
+            "Origin": "{{secret:QA_BASE_URL}}"
+          }
+        }
+      ],
+      "steps": [
+        {
+          "kind": "action",
+          "op": "api",
+          "intent": "admin publishes the rule",
+          "method": "POST",
+          "api_path": "/api/admin/gamification/rules/{{rule_id}}/publish",
+          "capture": {
+            "pub_current": "$.currentVersion"
+          },
+          "headers": {
+            "Origin": "{{secret:QA_BASE_URL}}"
+          }
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "the rule is live before disabling",
+          "expected": {
+            "kind": "capture_equals",
+            "capture_name": "pub_current",
+            "value": "1"
+          }
+        },
+        {
+          "kind": "action",
+          "op": "api",
+          "intent": "admin disables the rule",
+          "method": "DELETE",
+          "api_path": "/api/admin/gamification/rules/{{rule_id}}",
+          "headers": {
+            "Origin": "{{secret:QA_BASE_URL}}"
+          }
+        },
+        {
+          "kind": "action",
+          "op": "api",
+          "intent": "admin reads the disabled rule",
+          "method": "GET",
+          "api_path": "/api/admin/gamification/rules/{{rule_id}}",
+          "capture": {
+            "err": "$.error"
+          },
+          "status": 404
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "the rule no longer resolves",
+          "expected": {
+            "kind": "capture_equals",
+            "capture_name": "err",
+            "value": "rule_not_found"
+          }
+        },
+        {
+          "kind": "action",
+          "op": "api",
+          "intent": "admin lists rules",
+          "method": "GET",
+          "api_path": "/api/admin/gamification/rules",
+          "capture": {
+            "items": "$.items"
+          }
+        },
+        {
+          "kind": "action",
+          "op": "transform",
+          "intent": "count our rule in the list",
+          "from_capture": "items",
+          "expr": "[.[] | select(.key == \"qa406-disable-{{run_id}}\")] | length",
+          "capture": {
+            "listed": "$"
+          }
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "the disabled rule is not listed",
+          "expected": {
+            "kind": "capture_equals",
+            "capture_name": "listed",
+            "value": "0"
+          }
+        }
+      ]
+    }
+  ]
+}

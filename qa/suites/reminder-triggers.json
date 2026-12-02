@@ -1,0 +1,148 @@
+{
+  "_about": "Epic BCW-94 (reminder triggers, BCW-176) shipped only background scan jobs (apps/api/internal/reminderscan) that no request can start, so they are not drivable here: no scan, due-reminder or send is asserted. The existing reminder rule suites (bcw-69, bcw-359) cover create, republish, disable and list order but never the trigger threshold, so this suite covers only that: the QA user (already an admin) creates rules with thresholdHours (incomplete-step) and thresholdDays (inactivity) and reads each back, asserting the stored value.",
+  "schema_version": "1.1.0",
+  "run_id": "reminder-triggers",
+  "config": {
+    "base_url": "http://localhost:3000",
+    "parallelism": 1,
+    "video": "fail",
+    "default_timeout_ms": 15000
+  },
+  "namespace": {
+    "run_id": "reminder-triggers",
+    "email": "qa+reminder-triggers@example.com",
+    "tag": "QA RUN reminder-triggers"
+  },
+  "scenarios": [
+    {
+      "name": "Admin stores the thresholdHours of an incomplete-step reminder rule",
+      "tags": [
+        "reminders",
+        "admin",
+        "api",
+        "happy-path"
+      ],
+      "session": true,
+      "steps": [
+        {
+          "kind": "action",
+          "op": "api",
+          "intent": "admin creates a incomplete-step rule with thresholdHours 24",
+          "method": "POST",
+          "api_path": "/api/admin/reminder-rules",
+          "headers": {
+            "Origin": "{{secret:QA_BASE_URL}}"
+          },
+          "body": {
+            "ruleId": "{{run_id}}-incomplete-step",
+            "name": "QA RUN {{run_id}} incomplete-step",
+            "category": "incomplete-step",
+            "enabled": true,
+            "definition": {
+              "threshold": 0.5,
+              "maxPerDay": 2,
+              "minGapHours": 6,
+              "thresholdHours": 24,
+              "sequence": [
+                {
+                  "delaySeconds": 3600,
+                  "channel": "push",
+                  "templateKey": "incomplete_step_nudge"
+                }
+              ]
+            }
+          },
+          "status": 201,
+          "capture": {
+            "rid": "$.ruleId"
+          }
+        },
+        {
+          "kind": "action",
+          "op": "api",
+          "intent": "admin reads the rule back",
+          "method": "GET",
+          "api_path": "/api/admin/reminder-rules/{{rid}}",
+          "capture": {
+            "stored": "$.versions[0].definition.thresholdHours"
+          }
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "the stored thresholdHours is 24",
+          "expected": {
+            "kind": "capture_equals",
+            "capture_name": "stored",
+            "value": "24"
+          }
+        }
+      ]
+    },
+    {
+      "name": "Admin stores the thresholdDays of an inactivity reminder rule",
+      "tags": [
+        "reminders",
+        "admin",
+        "api",
+        "happy-path"
+      ],
+      "session": true,
+      "steps": [
+        {
+          "kind": "action",
+          "op": "api",
+          "intent": "admin creates a inactivity rule with thresholdDays 3",
+          "method": "POST",
+          "api_path": "/api/admin/reminder-rules",
+          "headers": {
+            "Origin": "{{secret:QA_BASE_URL}}"
+          },
+          "body": {
+            "ruleId": "{{run_id}}-inactivity",
+            "name": "QA RUN {{run_id}} inactivity",
+            "category": "inactivity",
+            "enabled": true,
+            "definition": {
+              "threshold": 0.5,
+              "maxPerDay": 2,
+              "minGapHours": 6,
+              "thresholdDays": 3,
+              "sequence": [
+                {
+                  "delaySeconds": 3600,
+                  "channel": "push",
+                  "templateKey": "inactivity_nudge"
+                }
+              ]
+            }
+          },
+          "status": 201,
+          "capture": {
+            "rid": "$.ruleId"
+          }
+        },
+        {
+          "kind": "action",
+          "op": "api",
+          "intent": "admin reads the rule back",
+          "method": "GET",
+          "api_path": "/api/admin/reminder-rules/{{rid}}",
+          "capture": {
+            "stored": "$.versions[0].definition.thresholdDays"
+          }
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "the stored thresholdDays is 3",
+          "expected": {
+            "kind": "capture_equals",
+            "capture_name": "stored",
+            "value": "3"
+          }
+        }
+      ]
+    }
+  ]
+}

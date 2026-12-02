@@ -1,0 +1,120 @@
+{
+  "_about": "Epic BCW-114 delivery (BCW-184 send worker in apps/api/internal/remindersend, BCW-187 Novu adapter in apps/api/internal/novusync). The worker and adapter are background jobs with no HTTP surface, so sending, consent evaluation inside the worker and the Novu trigger are NOT drivable here and no stubs are used. This suite drives the closest observable inputs the worker's push-off and opt-out checks read: the inactivity push channel switch and the master notifications switch on /api/me/notification-preferences, each saved and read back. The incomplete_step category and quiet hours are covered by bcw-87-notification-preferences-api.json and the timezone by notification-preferences.json.",
+  "schema_version": "1.1.0",
+  "run_id": "reminder-delivery",
+  "config": {
+    "base_url": "http://localhost:3000",
+    "parallelism": 1,
+    "video": "fail",
+    "default_timeout_ms": 15000
+  },
+  "namespace": {
+    "run_id": "reminder-delivery",
+    "email": "qa+reminder-delivery@example.com",
+    "tag": "QA RUN reminder-delivery"
+  },
+  "scenarios": [
+    {
+      "name": "A learner turns inactivity push off and the read-back shows only that channel off",
+      "tags": [
+        "reminder-delivery",
+        "api",
+        "happy-path"
+      ],
+      "session": true,
+      "steps": [
+        {
+          "kind": "action",
+          "op": "api",
+          "intent": "turn the inactivity push channel off",
+          "method": "PUT",
+          "api_path": "/api/me/notification-preferences",
+          "status": 200,
+          "body": {
+            "preferences": [
+              {
+                "category": "inactivity",
+                "channel": "push",
+                "enabled": false
+              }
+            ]
+          }
+        },
+        {
+          "kind": "action",
+          "op": "api",
+          "intent": "read the preferences back",
+          "method": "GET",
+          "api_path": "/api/me/notification-preferences",
+          "status": 200,
+          "capture": {
+            "rows": "$.preferences"
+          }
+        },
+        {
+          "kind": "action",
+          "op": "transform",
+          "intent": "pick the inactivity push row",
+          "from_capture": "rows",
+          "expr": "[.[] | select(.category == \"inactivity\" and .channel == \"push\") | .enabled] | first | tostring",
+          "capture": {
+            "push_enabled": "$"
+          }
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "the inactivity push channel reads back off",
+          "expected": {
+            "kind": "capture_equals",
+            "capture_name": "push_enabled",
+            "value": "false"
+          }
+        }
+      ]
+    },
+    {
+      "name": "A learner opts out of all notifications and the read-back shows the master switch off",
+      "tags": [
+        "reminder-delivery",
+        "api",
+        "happy-path"
+      ],
+      "session": true,
+      "steps": [
+        {
+          "kind": "action",
+          "op": "api",
+          "intent": "switch all notifications off",
+          "method": "PUT",
+          "api_path": "/api/me/notification-preferences",
+          "status": 200,
+          "body": {
+            "notificationsEnabled": false
+          }
+        },
+        {
+          "kind": "action",
+          "op": "api",
+          "intent": "read the preferences back",
+          "method": "GET",
+          "api_path": "/api/me/notification-preferences",
+          "status": 200,
+          "capture": {
+            "enabled": "$.notificationsEnabled"
+          }
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "the master switch reads back off",
+          "expected": {
+            "kind": "capture_equals",
+            "capture_name": "enabled",
+            "value": "false"
+          }
+        }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,81 @@
+{
+  "_about": "Epic BCW-88 (BCW-258): GET /api/admin/recommendations/evaluation. QA has no impressions, so a past range returns an empty arms list; the echoed range and null surface come from the handler. Not covered by bcw-79 or bcw-354.",
+  "schema_version": "1.1.0",
+  "run_id": "recommendations-evaluation",
+  "config": {
+    "base_url": "http://localhost:3000",
+    "parallelism": 1,
+    "video": "fail",
+    "default_timeout_ms": 15000
+  },
+  "namespace": {
+    "run_id": "recommendations-evaluation",
+    "email": "qa+recommendations-evaluation@example.com",
+    "tag": "QA RUN recommendations-evaluation"
+  },
+  "scenarios": [
+    {
+      "name": "Admin reads the evaluation for a range with no impressions",
+      "tags": ["recommendations", "api", "happy-path"],
+      "session": true,
+      "steps": [
+        {
+          "kind": "action",
+          "op": "api",
+          "intent": "read the evaluation for a past range",
+          "method": "GET",
+          "api_path": "/api/admin/recommendations/evaluation?from=2000-01-01&to=2000-01-31",
+          "capture": { "from": "$.from", "to": "$.to", "arms": "$.arms" }
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "the range start is echoed",
+          "expected": { "kind": "capture_equals", "capture_name": "from", "value": "2000-01-01" }
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "the range end is echoed",
+          "expected": { "kind": "capture_equals", "capture_name": "to", "value": "2000-01-31" }
+        },
+        {
+          "kind": "action",
+          "op": "transform",
+          "intent": "count the arms returned",
+          "from_capture": "arms",
+          "expr": "length",
+          "capture": { "arm_count": "$" }
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "nothing was shown in the range so arms is empty",
+          "expected": { "kind": "capture_equals", "capture_name": "arm_count", "value": "0" }
+        }
+      ]
+    },
+    {
+      "name": "Evaluation rejects a range that ends before it starts",
+      "tags": ["recommendations", "api", "validation"],
+      "session": true,
+      "steps": [
+        {
+          "kind": "action",
+          "op": "api",
+          "intent": "read the evaluation with from after to",
+          "method": "GET",
+          "api_path": "/api/admin/recommendations/evaluation?from=2000-02-01&to=2000-01-01",
+          "status": 400,
+          "capture": { "error": "$.error" }
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "the API names the invalid range",
+          "expected": { "kind": "capture_equals", "capture_name": "error", "value": "invalid_range" }
+        }
+      ]
+    }
+  ]
+}

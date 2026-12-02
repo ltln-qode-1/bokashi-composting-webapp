@@ -1,0 +1,230 @@
+{
+  "_about": "GET /api/me/recommendations as a signed-in user. Journey 1 reads the cold-start slate; journey 2 records progress and expects the seeded published tutorial back as continue_tutorial. Exact weights are not asserted.",
+  "schema_version": "1.1.0",
+  "run_id": "bcw-79-recommendations-api",
+  "config": {
+    "base_url": "http://localhost:3000",
+    "parallelism": 1,
+    "video": "fail",
+    "default_timeout_ms": 15000
+  },
+  "namespace": {
+    "run_id": "bcw-79-recommendations-api",
+    "email": "qa+bcw-79-recommendations-api@example.com",
+    "tag": "QA RUN bcw-79-recommendations-api"
+  },
+  "scenarios": [
+    {
+      "name": "A new user with no activity gets a slate of published tutorials and no completed item",
+      "tags": [
+        "recommendations",
+        "api",
+        "happy-path"
+      ],
+      "session": true,
+      "steps": [
+        {
+          "kind": "action",
+          "op": "api",
+          "intent": "read the slate of a user with no activity",
+          "method": "GET",
+          "api_path": "/api/me/recommendations",
+          "capture": {
+            "slate": "$",
+            "basis": "$.basis"
+          }
+        },
+        {
+          "kind": "action",
+          "op": "transform",
+          "intent": "count the slate items",
+          "from_capture": "slate",
+          "expr": "(.items | length) > 0",
+          "capture": {
+            "has_items": "$"
+          }
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "the slate is non-empty",
+          "expected": {
+            "kind": "capture_equals",
+            "capture_name": "has_items",
+            "value": "true"
+          }
+        },
+        {
+          "kind": "action",
+          "op": "transform",
+          "intent": "count items that are neither tutorial nor faq or carry a completed reason",
+          "from_capture": "slate",
+          "expr": "[.items[] | select((.contentType != \"tutorial\" and .contentType != \"faq\") or (.reasonCode | test(\"complete\")))] | length",
+          "capture": {
+            "bad_items": "$"
+          }
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "no item is a completed item",
+          "expected": {
+            "kind": "capture_equals",
+            "capture_name": "bad_items",
+            "value": "0"
+          }
+        },
+        {
+          "kind": "action",
+          "op": "transform",
+          "intent": "the first slot is a published tutorial with rank 1",
+          "from_capture": "slate",
+          "expr": ".items[0] | \"\\(.contentType):\\(.slotRank)\"",
+          "capture": {
+            "first_slot": "$"
+          }
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "tutorials lead the slate at rank 1",
+          "expected": {
+            "kind": "capture_equals",
+            "capture_name": "first_slot",
+            "value": "tutorial:1"
+          }
+        }
+      ]
+    },
+    {
+      "name": "After recording a step the slate returns the seeded tutorial as a continue item",
+      "tags": [
+        "recommendations",
+        "api",
+        "happy-path"
+      ],
+      "session": true,
+      "steps": [
+        {
+          "kind": "action",
+          "op": "api",
+          "intent": "read the seeded published tutorial and capture its id",
+          "method": "GET",
+          "api_path": "/api/content/tutorials/{{secret:QA_SEED_published_tutorial_id}}",
+          "capture": {
+            "seed_tut": "$.id"
+          }
+        },
+        {
+          "kind": "action",
+          "op": "api",
+          "intent": "read the current consent policy version",
+          "method": "GET",
+          "api_path": "/api/me/consent",
+          "capture": {
+            "policy_version": "$.policyVersion"
+          }
+        },
+        {
+          "kind": "action",
+          "op": "api",
+          "intent": "grant personalisation consent",
+          "method": "PUT",
+          "api_path": "/api/me/consent",
+          "body": {
+            "policyVersion": "{{policy_version}}",
+            "decisions": {
+              "personalization": "granted"
+            }
+          },
+          "capture": {
+            "personalisation": "$.consents[0].decision"
+          },
+          "headers": {
+            "Origin": "{{secret:QA_BASE_URL}}"
+          }
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "personalisation is granted",
+          "expected": {
+            "kind": "capture_equals",
+            "capture_name": "personalisation",
+            "value": "granted"
+          }
+        },
+        {
+          "kind": "action",
+          "op": "api",
+          "intent": "record a step as the signed-in user through the progress API",
+          "method": "PUT",
+          "api_path": "/api/me/progress/setup_1",
+          "body": {
+            "substepsDone": 1
+          },
+          "capture": {
+            "stored_done": "$.substepsDone"
+          },
+          "headers": {
+            "Origin": "{{secret:QA_BASE_URL}}"
+          }
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "the server stored the step",
+          "expected": {
+            "kind": "capture_equals",
+            "capture_name": "stored_done",
+            "value": "1"
+          }
+        },
+        {
+          "kind": "action",
+          "op": "api",
+          "intent": "read the slate after the activity",
+          "method": "GET",
+          "api_path": "/api/me/recommendations",
+          "capture": {
+            "slate": "$",
+            "basis": "$.basis"
+          }
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "the slate is personalised",
+          "expected": {
+            "kind": "capture_equals",
+            "capture_name": "basis",
+            "value": "personalised"
+          }
+        },
+        {
+          "kind": "action",
+          "op": "transform",
+          "intent": "reason the slate gives for the seeded published tutorial",
+          "from_capture": "slate",
+          "expr": "[.items[] | select(.contentId == $tid) | .reasonCode] | first",
+          "capture": {
+            "tut_reason": "$"
+          },
+          "vars": {
+            "tid": "seed_tut"
+          }
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "the seeded tutorial is a continue item",
+          "expected": {
+            "kind": "capture_equals",
+            "capture_name": "tut_reason",
+            "value": "continue_tutorial"
+          }
+        }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,127 @@
+{
+  "_about": "Epic BCW-27 shipped only a decisions doc (T-gamification-rules-01). This suite checks one observable default through the learner API: the streak counts days the learner acted, one increment per day, so a repeat check-in the same day leaves the streak at one and no outage days are credited.",
+  "schema_version": "1.1.0",
+  "run_id": "gamification-defaults",
+  "config": {
+    "base_url": "http://localhost:3000",
+    "parallelism": 1,
+    "video": "fail",
+    "default_timeout_ms": 15000
+  },
+  "namespace": {
+    "run_id": "gamification-defaults",
+    "email": "qa+gamification-defaults@example.com",
+    "tag": "QA RUN gamification-defaults"
+  },
+  "scenarios": [
+    {
+      "name": "Checking in twice in one day counts a single streak day with no outage credit",
+      "tags": [
+        "gamification",
+        "streak",
+        "api",
+        "happy-path"
+      ],
+      "session": true,
+      "steps": [
+        {
+          "kind": "action",
+          "op": "api",
+          "intent": "first check-in of the day",
+          "method": "POST",
+          "api_path": "/api/me/checkin",
+          "headers": {
+            "Origin": "{{secret:QA_BASE_URL}}"
+          },
+          "capture": {
+            "cur": "$.streak.current"
+          }
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "the streak is one day long",
+          "expected": {
+            "kind": "capture_equals",
+            "capture_name": "cur",
+            "value": "1"
+          }
+        },
+        {
+          "kind": "action",
+          "op": "api",
+          "intent": "check in again the same day",
+          "method": "POST",
+          "api_path": "/api/me/checkin",
+          "headers": {
+            "Origin": "{{secret:QA_BASE_URL}}"
+          },
+          "capture": {
+            "cur2": "$.streak.current"
+          }
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "a repeat check-in does not add a second streak day",
+          "expected": {
+            "kind": "capture_equals",
+            "capture_name": "cur2",
+            "value": "1"
+          }
+        },
+        {
+          "kind": "action",
+          "op": "api",
+          "intent": "read the progress overview back",
+          "method": "GET",
+          "api_path": "/api/me/progress",
+          "capture": {
+            "stored": "$.streak.current",
+            "today": "$.streak.checkedInToday"
+          }
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "the persisted streak is still one day",
+          "expected": {
+            "kind": "capture_equals",
+            "capture_name": "stored",
+            "value": "1"
+          }
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "today is recorded as checked in",
+          "expected": {
+            "kind": "capture_equals",
+            "capture_name": "today",
+            "value": "true"
+          }
+        },
+        {
+          "kind": "action",
+          "op": "api",
+          "intent": "read the streak view",
+          "method": "GET",
+          "api_path": "/api/me/streak",
+          "capture": {
+            "outage": "$.outageCoveredDays"
+          }
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "no outage-covered days add to the streak by default",
+          "expected": {
+            "kind": "capture_equals",
+            "capture_name": "outage",
+            "value": "0"
+          }
+        }
+      ]
+    }
+  ]
+}

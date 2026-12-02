@@ -1,0 +1,397 @@
+{
+  "_about": "Recommendations jobs (BCW-249 nightly slate refresh with holdout arm, BCW-255 outcome projection), asserted only through the API as the signed-in user. Neither job nor an outcome read-back exists in this repo or its API contract: a QA hook that runs the refresh and projection (e.g. an authenticated admin or QA-only trigger the seed command could call) and an outcome endpoint are needed to assert them directly. Until then the suite covers the slate the refresh serves and event acceptance. The seed hook prints no learner-specific ids, so consent and a completed step are set up through the session user's own API.",
+  "schema_version": "1.1.0",
+  "run_id": "recs-jobs",
+  "config": {
+    "base_url": "http://localhost:3000",
+    "parallelism": 1,
+    "video": "fail",
+    "default_timeout_ms": 15000
+  },
+  "namespace": {
+    "run_id": "recs-jobs",
+    "email": "qa+recs-jobs@example.com",
+    "tag": "QA RUN recs-jobs"
+  },
+  "scenarios": [
+    {
+      "name": "A learner with a grant and a completed step gets a non-empty slate with reason codes",
+      "tags": [
+        "recommendations",
+        "jobs",
+        "api",
+        "happy-path"
+      ],
+      "session": true,
+      "steps": [
+        {
+          "kind": "action",
+          "op": "api",
+          "intent": "read the current policy version",
+          "method": "GET",
+          "api_path": "/api/me/consent",
+          "capture": {
+            "policy_version": "$.policyVersion"
+          }
+        },
+        {
+          "kind": "action",
+          "op": "api",
+          "intent": "grant personalisation",
+          "method": "PUT",
+          "api_path": "/api/me/consent",
+          "headers": {
+            "Origin": "{{secret:QA_BASE_URL}}"
+          },
+          "body": {
+            "policyVersion": "{{policy_version}}",
+            "source": "api",
+            "decisions": {
+              "personalization": "granted"
+            }
+          },
+          "status": 200
+        },
+        {
+          "kind": "action",
+          "op": "api",
+          "intent": "record a completed step",
+          "method": "PUT",
+          "api_path": "/api/me/progress/setup_1",
+          "headers": {
+            "Origin": "{{secret:QA_BASE_URL}}"
+          },
+          "body": {
+            "substepsDone": 1
+          },
+          "status": 200,
+          "capture": {
+            "done": "$.substepsDone"
+          }
+        },
+        {
+          "kind": "action",
+          "op": "api",
+          "intent": "read the slate after the nightly refresh",
+          "method": "GET",
+          "api_path": "/api/me/recommendations",
+          "capture": {
+            "slate": "$",
+            "basis": "$.basis",
+            "arm": "$.arm"
+          }
+        },
+        {
+          "kind": "action",
+          "op": "transform",
+          "intent": "is the slate non-empty",
+          "from_capture": "slate",
+          "expr": "(.items|length)>0",
+          "capture": {
+            "non_empty": "$"
+          }
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "the slate has items",
+          "expected": {
+            "kind": "capture_equals",
+            "capture_name": "non_empty",
+            "value": "true"
+          }
+        },
+        {
+          "kind": "action",
+          "op": "transform",
+          "intent": "count items missing a reason code",
+          "from_capture": "slate",
+          "expr": "[.items[]|select((.reasonCode//\"\")==\"\")]|length",
+          "capture": {
+            "no_reason": "$"
+          }
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "every item carries a reason code",
+          "expected": {
+            "kind": "capture_equals",
+            "capture_name": "no_reason",
+            "value": "0"
+          }
+        },
+        {
+          "kind": "action",
+          "op": "transform",
+          "intent": "count items whose id is a recorded completion",
+          "from_capture": "slate",
+          "expr": "[.items[]|select(.contentId==\"setup_1\")]|length",
+          "capture": {
+            "completed_in_slate": "$"
+          }
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "completed items are excluded",
+          "expected": {
+            "kind": "capture_equals",
+            "capture_name": "completed_in_slate",
+            "value": "0"
+          }
+        }
+      ]
+    },
+    {
+      "name": "A learner who rejected personalisation gets the non-personalised slate",
+      "tags": [
+        "recommendations",
+        "jobs",
+        "api",
+        "happy-path"
+      ],
+      "session": true,
+      "steps": [
+        {
+          "kind": "action",
+          "op": "api",
+          "intent": "read the current policy version",
+          "method": "GET",
+          "api_path": "/api/me/consent",
+          "capture": {
+            "policy_version": "$.policyVersion"
+          }
+        },
+        {
+          "kind": "action",
+          "op": "api",
+          "intent": "reject personalisation",
+          "method": "PUT",
+          "api_path": "/api/me/consent",
+          "headers": {
+            "Origin": "{{secret:QA_BASE_URL}}"
+          },
+          "body": {
+            "policyVersion": "{{policy_version}}",
+            "source": "api",
+            "decisions": {
+              "personalization": "rejected"
+            }
+          },
+          "status": 200
+        },
+        {
+          "kind": "action",
+          "op": "api",
+          "intent": "read the slate without a grant",
+          "method": "GET",
+          "api_path": "/api/me/recommendations",
+          "capture": {
+            "slate": "$",
+            "basis": "$.basis",
+            "arm": "$.arm"
+          }
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "the slate is non-personalised",
+          "expected": {
+            "kind": "capture_equals",
+            "capture_name": "basis",
+            "value": "non_personalised"
+          }
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "no holdout or experiment arm applies",
+          "expected": {
+            "kind": "capture_equals",
+            "capture_name": "arm",
+            "value": "none"
+          }
+        },
+        {
+          "kind": "action",
+          "op": "transform",
+          "intent": "is the slate non-empty",
+          "from_capture": "slate",
+          "expr": "(.items|length)>0",
+          "capture": {
+            "non_empty": "$"
+          }
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "the non-personalised slate has items",
+          "expected": {
+            "kind": "capture_equals",
+            "capture_name": "non_empty",
+            "value": "true"
+          }
+        }
+      ]
+    },
+    {
+      "name": "Shown and clicked recommendation events are accepted for a slate item",
+      "tags": [
+        "recommendations",
+        "jobs",
+        "api",
+        "happy-path"
+      ],
+      "session": true,
+      "steps": [
+        {
+          "kind": "action",
+          "op": "api",
+          "intent": "read the current policy version",
+          "method": "GET",
+          "api_path": "/api/me/consent",
+          "capture": {
+            "policy_version": "$.policyVersion"
+          }
+        },
+        {
+          "kind": "action",
+          "op": "api",
+          "intent": "grant personalisation",
+          "method": "PUT",
+          "api_path": "/api/me/consent",
+          "headers": {
+            "Origin": "{{secret:QA_BASE_URL}}"
+          },
+          "body": {
+            "policyVersion": "{{policy_version}}",
+            "source": "api",
+            "decisions": {
+              "personalization": "granted"
+            }
+          },
+          "status": 200
+        },
+        {
+          "kind": "action",
+          "op": "api",
+          "intent": "read the slate",
+          "method": "GET",
+          "api_path": "/api/me/recommendations",
+          "capture": {
+            "slate": "$",
+            "basis": "$.basis",
+            "arm": "$.arm"
+          }
+        },
+        {
+          "kind": "action",
+          "op": "transform",
+          "intent": "first slate item id",
+          "from_capture": "slate",
+          "expr": ".items[0].contentId",
+          "capture": {
+            "first_id": "$"
+          }
+        },
+        {
+          "kind": "action",
+          "op": "api",
+          "intent": "send recommendation_shown",
+          "method": "POST",
+          "api_path": "/api/events",
+          "headers": {
+            "Origin": "{{secret:QA_BASE_URL}}"
+          },
+          "body": {
+            "events": [
+              {
+                "eventType": "recommendation_shown",
+                "sessionId": "33333333-3333-4333-8333-333333333333"
+              }
+            ]
+          },
+          "status": 202,
+          "capture": {
+            "accepted": "$.accepted"
+          }
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "shown event stored",
+          "expected": {
+            "kind": "capture_equals",
+            "capture_name": "accepted",
+            "value": "1"
+          }
+        },
+        {
+          "kind": "action",
+          "op": "api",
+          "intent": "send recommendation_clicked",
+          "method": "POST",
+          "api_path": "/api/events",
+          "headers": {
+            "Origin": "{{secret:QA_BASE_URL}}"
+          },
+          "body": {
+            "events": [
+              {
+                "eventType": "recommendation_clicked",
+                "sessionId": "33333333-3333-4333-8333-333333333333"
+              }
+            ]
+          },
+          "status": 202,
+          "capture": {
+            "accepted": "$.accepted"
+          }
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "clicked event stored",
+          "expected": {
+            "kind": "capture_equals",
+            "capture_name": "accepted",
+            "value": "1"
+          }
+        },
+        {
+          "kind": "action",
+          "op": "api",
+          "intent": "read the slate back after the outcome events",
+          "method": "GET",
+          "api_path": "/api/me/recommendations",
+          "capture": {
+            "slate": "$",
+            "basis": "$.basis",
+            "arm": "$.arm"
+          }
+        },
+        {
+          "kind": "action",
+          "op": "transform",
+          "intent": "is the slate still served",
+          "from_capture": "slate",
+          "expr": "(.items|length)>0",
+          "capture": {
+            "still_non_empty": "$"
+          }
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "the slate is still served",
+          "expected": {
+            "kind": "capture_equals",
+            "capture_name": "still_non_empty",
+            "value": "true"
+          }
+        }
+      ]
+    }
+  ]
+}

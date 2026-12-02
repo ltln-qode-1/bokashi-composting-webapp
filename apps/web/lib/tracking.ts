@@ -14,7 +14,7 @@
  * localStorage and resent on the next load.
  */
 import type { EventType, FeatureTarget } from "@bokashi/contracts/events";
-import { getSessionId } from "./session";
+import { getSessionId, randomUUID } from "./session";
 
 export type { EventType, FeatureTarget };
 
@@ -23,7 +23,21 @@ type QueuedEvent = {
   featureTarget?: FeatureTarget;
   clientTs: string;
   sessionId: string;
+  /** Minted once when the event is queued, so every retry of the same event carries the same id. */
+  eventId?: string;
+  /** Recommendation properties; they travel in the event body. */
+  recommendation?: RecommendationProps;
 };
+
+export interface RecommendationProps {
+  recId: string;
+  slotRank: number;
+  contentType: string;
+  contentId: string;
+  contentVersion: number;
+  basis: string;
+  arm: string;
+}
 
 export const ENDPOINT = "/api/events";
 export const STORAGE_KEY = "bokashi:pending-events";
@@ -41,7 +55,23 @@ let failures = 0;
 let sending = false;
 let initialized = false;
 
+/** Logs a recommendation_shown / recommendation_clicked event with a stable eventId. */
+export function trackRecommendation(
+  eventType: Extract<EventType, "recommendation_shown" | "recommendation_clicked">,
+  recommendation: RecommendationProps,
+): void {
+  enqueue(eventType, undefined, { eventId: randomUUID(), recommendation });
+}
+
 export function track(eventType: EventType, featureTarget?: FeatureTarget): void {
+  enqueue(eventType, featureTarget);
+}
+
+function enqueue(
+  eventType: EventType,
+  featureTarget?: FeatureTarget,
+  extra?: Pick<QueuedEvent, "eventId" | "recommendation">,
+): void {
   if (typeof window === "undefined") return;
   if (isLoginPath(window.location.pathname)) return;
   init();
@@ -52,6 +82,7 @@ export function track(eventType: EventType, featureTarget?: FeatureTarget): void
     sessionId: getSessionId(),
   };
   if (featureTarget !== undefined) event.featureTarget = featureTarget;
+  if (extra) Object.assign(event, extra);
   queue.push(event);
   if (queue.length > MAX_QUEUE) queue.splice(0, queue.length - MAX_QUEUE);
 

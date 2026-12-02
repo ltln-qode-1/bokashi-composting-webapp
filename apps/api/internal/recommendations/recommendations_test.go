@@ -3,6 +3,7 @@ package recommendations
 import (
 	"context"
 	"testing"
+	"time"
 
 	"github.com/jackc/pgx/v5"
 
@@ -89,5 +90,69 @@ func TestRankerOnlyOnPersonalisedBranch(t *testing.T) {
 	got, _ := s.Build(context.Background(), "u1")
 	if got.Basis != BasisPersonalised || !got.Consent.Personalisation || rk.calls != 1 {
 		t.Errorf("granted: %+v calls=%d", got, rk.calls)
+	}
+}
+
+type memSlates struct {
+	slate Slate
+	ok    bool
+	saves int
+}
+
+func (m *memSlates) Latest(context.Context, string, time.Time) (Slate, bool, error) {
+	return m.slate, m.ok, nil
+}
+
+func (m *memSlates) Save(_ context.Context, _ string, s Slate, _ time.Time) error {
+	m.saves++
+	m.slate, m.ok = s, true
+	return nil
+}
+
+func TestFallbackComputesAndStoresOnce(t *testing.T) {
+	cat := fakeCatalog{{ContentType: "tutorial", ContentID: "t1", ContentVersion: 1}}
+	ms := &memSlates{}
+	s := &Service{State: &fakeState{}, Catalog: cat, Slates: ms}
+	first, err := s.Build(context.Background(), "u1")
+	if err != nil || len(first.Items) != 1 || ms.saves != 1 {
+		t.Fatalf("first: %+v saves=%d err=%v", first, ms.saves, err)
+	}
+	second, err := s.Build(context.Background(), "u1")
+	if err != nil || len(second.Items) != 1 || ms.saves != 1 {
+		t.Fatalf("second: %+v saves=%d err=%v", second, ms.saves, err)
+	}
+}
+
+func TestStoredSlateOfOtherBranchIsRecomputed(t *testing.T) {
+	cat := fakeCatalog{{ContentType: "faq", ContentID: "f1", ContentVersion: 1}}
+	ms := &memSlates{ok: true, slate: Slate{Basis: BasisPersonalised, Items: []Item{{ContentID: "x"}}}}
+	s := &Service{State: &fakeState{}, Catalog: cat, Slates: ms}
+	got, err := s.Build(context.Background(), "u1")
+	if err != nil || got.Basis != BasisNonPersonalised || got.Items[0].ContentID != "f1" {
+		t.Fatalf("got %+v err=%v", got, err)
+	}
+}
+
+func TestEmptyCatalogIsNotStored(t *testing.T) {
+	ms := &memSlates{}
+	s := &Service{State: &fakeState{}, Catalog: fakeCatalog{}, Slates: ms}
+	if _, err := s.Build(context.Background(), "u1"); err != nil || ms.saves != 0 {
+		t.Fatalf("saves=%d err=%v", ms.saves, err)
+	}
+}
+
+type holdoutRanker struct{}
+
+func (holdoutRanker) Rank(_ context.Context, _ string, c []Item) ([]Item, string, error) {
+	return c, ArmHoldout, nil
+}
+
+func TestHoldoutArmReturnsEmptyHoldoutSlate(t *testing.T) {
+	cat := fakeCatalog{{ContentType: "faq", ContentID: "f1", ContentVersion: 1}}
+	ms := &memSlates{}
+	s := &Service{State: &fakeState{decision: "granted"}, Catalog: cat, Personaliser: holdoutRanker{}, Slates: ms}
+	got, err := s.Build(context.Background(), "u1")
+	if err != nil || got.Basis != BasisHoldout || got.Items == nil || len(got.Items) != 0 || ms.saves != 1 {
+		t.Fatalf("got %+v saves=%d err=%v", got, ms.saves, err)
 	}
 }

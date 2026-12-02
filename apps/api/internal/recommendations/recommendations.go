@@ -12,6 +12,7 @@ import (
 	"errors"
 	"log/slog"
 	"net/http"
+	"time"
 
 	"github.com/go-chi/chi/v5"
 	"github.com/jackc/pgx/v5"
@@ -73,10 +74,44 @@ type Service struct {
 	State        StateReader
 	Catalog      Catalog
 	Personaliser Personaliser
+	// Slates, when set, serves the stored slate and persists a freshly
+	// computed one when none is stored (the on-request fallback).
+	Slates SlateStore
+	Now    func() time.Time
 }
 
-// Build decides the branch and returns the slate for userID.
+// Build returns the stored unexpired slate for userID when it matches the
+// branch the current consent allows; otherwise it computes one and stores it.
 func (s *Service) Build(ctx context.Context, userID string) (Slate, error) {
+	if s.Slates == nil {
+		return s.compute(ctx, userID)
+	}
+	now := time.Now()
+	if s.Now != nil {
+		now = s.Now()
+	}
+	stored, ok, err := s.Slates.Latest(ctx, userID, now)
+	if err != nil {
+		return Slate{}, err
+	}
+	fresh, err := s.compute(ctx, userID)
+	if err != nil {
+		return Slate{}, err
+	}
+	if ok && (stored.Basis == fresh.Basis || (stored.Basis == BasisHoldout && fresh.Basis == BasisPersonalised)) {
+		stored.Consent = fresh.Consent
+		return stored, nil
+	}
+	if len(fresh.Items) > 0 || fresh.Basis == BasisHoldout {
+		if err := s.Slates.Save(ctx, userID, fresh, now); err != nil {
+			return Slate{}, err
+		}
+	}
+	return fresh, nil
+}
+
+// compute decides the branch and ranks a slate for userID.
+func (s *Service) compute(ctx context.Context, userID string) (Slate, error) {
 	granted, err := consent.Allowed(ctx, s.State, userID, consent.PurposePersonalization)
 	if err != nil {
 		return Slate{}, err
@@ -95,6 +130,9 @@ func (s *Service) Build(ctx context.Context, userID string) (Slate, error) {
 		items, arm, err := s.Personaliser.Rank(ctx, userID, cands)
 		if err != nil {
 			return Slate{}, err
+		}
+		if arm == ArmHoldout {
+			return Slate{Basis: BasisHoldout, Consent: ConsentView{Personalisation: true}, Arm: arm, ReasonCode: "holdout", Items: []Item{}}, nil
 		}
 		return Slate{Basis: BasisPersonalised, Consent: ConsentView{Personalisation: true}, Arm: arm, ReasonCode: "personalised", Items: items}, nil
 	}
@@ -195,6 +233,7 @@ func Register(r chi.Router, d *app.Deps) {
 		h.Svc = &Service{
 			State:   d.Queries,
 			Catalog: BundleCatalog{Source: &bundle.PgSource{DB: d.DB}},
+			Slates:  PgSlateStore{DB: d.DB},
 		}
 	}
 	r.With(auth.RequireUser).Get("/me/recommendations", h.get)

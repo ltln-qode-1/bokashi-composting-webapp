@@ -266,6 +266,16 @@
             "Origin": "{{secret:QA_BASE_URL}}"
           },
           "body_capture": "pub_draft_body"
+        },
+        {
+          "kind": "action",
+          "op": "api",
+          "intent": "submit the edited draft for review (an edit returns it to draft)",
+          "method": "POST",
+          "api_path": "/api/content-admin/tutorials/{{secret:QA_SEED_RECS_PUB_TUTORIAL_ID}}/submit",
+          "headers": {
+            "Origin": "{{secret:QA_BASE_URL}}"
+          }
         }
       ],
       "steps": [

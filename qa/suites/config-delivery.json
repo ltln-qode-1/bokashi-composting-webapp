@@ -1,0 +1,49 @@
+{
+  "_about": "Epic BCW-116 (config delivery: BCW-251 decision to rely on origin ETag revalidation with no CDN purge, BCW-248 bundle delivery). The runner captures body fields only, never response headers, so Cache-Control and ETag cannot be asserted. content-delivery.json already covers the content bundle's 200 and its 304 on the seeded checksum (QA_SEED_BUNDLE_CHECKSUM), and bcw-328/bcw-343 cover the 400 refusals of GET /api/config/bundle, so this suite covers the closest uncovered outcome: the learner config bundle itself is served live (200) to a caller that names a client version, carrying the schema and minimum client version that QA_SEED_CMD published.",
+  "schema_version": "1.1.0",
+  "run_id": "config-delivery",
+  "config": {
+    "base_url": "http://localhost:3000",
+    "parallelism": 1,
+    "video": "fail",
+    "default_timeout_ms": 15000
+  },
+  "namespace": {
+    "run_id": "config-delivery",
+    "email": "qa+config-delivery@example.com",
+    "tag": "QA RUN config-delivery"
+  },
+  "scenarios": [
+    {
+      "name": "The live config bundle is served to a client that names its version",
+      "tags": ["config-bundle", "api", "happy-path"],
+      "session": false,
+      "steps": [
+        {
+          "kind": "action",
+          "op": "api",
+          "intent": "fetch the live config bundle naming a client version",
+          "method": "GET",
+          "api_path": "/api/config/bundle?clientVersion=1.0.0",
+          "status": 200,
+          "capture": {
+            "schema": "$.schemaVersion",
+            "min_version": "$.minClientVersion"
+          }
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "the bundle carries the published schema version",
+          "expected": { "kind": "capture_equals", "capture_name": "schema", "value": "1" }
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "the bundle carries the published minimum client version",
+          "expected": { "kind": "capture_equals", "capture_name": "min_version", "value": "0.0.0" }
+        }
+      ]
+    }
+  ]
+}

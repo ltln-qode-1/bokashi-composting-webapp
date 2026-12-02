@@ -117,7 +117,17 @@
           "api_path": "/api/me/progress",
           "status": 200,
           "capture": {
-            "overview_done": "$.items[?(@.item=='setup_3')].substepsDone"
+            "overview_items": "$.items"
+          }
+        },
+        {
+          "kind": "action",
+          "op": "transform",
+          "intent": "pick the setup_3 sub-step count out of the overview",
+          "from_capture": "overview_items",
+          "expr": "[.[] | select(.item == \"setup_3\") | .substepsDone] | first",
+          "capture": {
+            "overview_done": "$"
           }
         },
         {

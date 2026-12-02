@@ -1,0 +1,320 @@
+{
+  "_about": "API-level suite for GET and PUT /api/me/notification-preferences (BCW-173), signed-in user, happy path. The first scenario must run first: it reads the defaults of a user with no stored rows.",
+  "schema_version": "1.1.0",
+  "run_id": "bcw-173-notification-preferences-api",
+  "config": {
+    "base_url": "http://localhost:3000",
+    "parallelism": 1,
+    "video": "fail",
+    "default_timeout_ms": 15000
+  },
+  "namespace": {
+    "run_id": "bcw-173-notification-preferences-api",
+    "email": "qa+bcw-173-notification-preferences-api@example.com",
+    "tag": "QA RUN bcw-173-notification-preferences-api"
+  },
+  "scenarios": [
+    {
+      "name": "A signed-in user reads their notification preferences and gets the defaults",
+      "tags": [
+        "notification-preferences",
+        "api",
+        "happy-path"
+      ],
+      "session": true,
+      "steps": [
+        {
+          "kind": "action",
+          "op": "api",
+          "intent": "read the preferences of a user who never saved any",
+          "method": "GET",
+          "api_path": "/api/me/notification-preferences",
+          "status": 200,
+          "capture": {
+            "enabled": "$.notificationsEnabled",
+            "tz": "$.timezone",
+            "mode": "$.quietMode"
+          }
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "notifications are on by default",
+          "expected": {
+            "kind": "capture_equals",
+            "capture_name": "enabled",
+            "value": "true"
+          }
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "the default timezone is UTC",
+          "expected": {
+            "kind": "capture_equals",
+            "capture_name": "tz",
+            "value": "UTC"
+          }
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "quiet hours are off by default",
+          "expected": {
+            "kind": "capture_equals",
+            "capture_name": "mode",
+            "value": "off"
+          }
+        }
+      ]
+    },
+    {
+      "name": "A user saves a custom quiet-hours window and reads it back unchanged",
+      "tags": [
+        "notification-preferences",
+        "api",
+        "happy-path"
+      ],
+      "session": true,
+      "steps": [
+        {
+          "kind": "action",
+          "op": "api",
+          "intent": "save a custom quiet-hours window",
+          "method": "PUT",
+          "api_path": "/api/me/notification-preferences",
+          "status": 200,
+          "body": {
+            "quietMode": "custom",
+            "quietStart": "22:00",
+            "quietEnd": "07:00",
+            "timezone": "Asia/Ho_Chi_Minh"
+          },
+          "capture": {
+            "mode": "$.quietMode"
+          }
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "the save response reports custom quiet hours",
+          "expected": {
+            "kind": "capture_equals",
+            "capture_name": "mode",
+            "value": "custom"
+          }
+        },
+        {
+          "kind": "action",
+          "op": "api",
+          "intent": "read the preferences back",
+          "method": "GET",
+          "api_path": "/api/me/notification-preferences",
+          "status": 200,
+          "capture": {
+            "rmode": "$.quietMode",
+            "rstart": "$.quietStart",
+            "rend": "$.quietEnd",
+            "rtz": "$.timezone"
+          }
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "the quiet mode persisted",
+          "expected": {
+            "kind": "capture_equals",
+            "capture_name": "rmode",
+            "value": "custom"
+          }
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "the quiet start persisted",
+          "expected": {
+            "kind": "capture_equals",
+            "capture_name": "rstart",
+            "value": "22:00"
+          }
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "the quiet end persisted",
+          "expected": {
+            "kind": "capture_equals",
+            "capture_name": "rend",
+            "value": "07:00"
+          }
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "the timezone persisted",
+          "expected": {
+            "kind": "capture_equals",
+            "capture_name": "rtz",
+            "value": "Asia/Ho_Chi_Minh"
+          }
+        }
+      ]
+    },
+    {
+      "name": "A user turns a category off and the read-back shows it off while other fields keep their value",
+      "tags": [
+        "notification-preferences",
+        "api",
+        "happy-path"
+      ],
+      "session": true,
+      "steps": [
+        {
+          "kind": "action",
+          "op": "api",
+          "intent": "set the quiet window and timezone that must survive the next save",
+          "method": "PUT",
+          "api_path": "/api/me/notification-preferences",
+          "status": 200,
+          "body": {
+            "quietMode": "custom",
+            "quietStart": "21:30",
+            "quietEnd": "06:30",
+            "timezone": "Asia/Ho_Chi_Minh"
+          },
+          "capture": {
+            "base_mode": "$.quietMode"
+          }
+        },
+        {
+          "kind": "action",
+          "op": "api",
+          "intent": "turn the incomplete_step category off on every channel",
+          "method": "PUT",
+          "api_path": "/api/me/notification-preferences",
+          "status": 200,
+          "body": {
+            "preferences": [
+              {
+                "category": "incomplete_step",
+                "channel": "push",
+                "enabled": false
+              },
+              {
+                "category": "incomplete_step",
+                "channel": "email",
+                "enabled": false
+              },
+              {
+                "category": "incomplete_step",
+                "channel": "in_app",
+                "enabled": false
+              }
+            ]
+          },
+          "capture": {
+            "saved_push": "$.preferences[0].enabled"
+          }
+        },
+        {
+          "kind": "action",
+          "op": "api",
+          "intent": "read the preferences back",
+          "method": "GET",
+          "api_path": "/api/me/notification-preferences",
+          "status": 200,
+          "capture": {
+            "email": "$.preferences[0].enabled",
+            "inapp": "$.preferences[1].enabled",
+            "push": "$.preferences[2].enabled",
+            "cat": "$.preferences[2].category",
+            "enabled": "$.notificationsEnabled",
+            "mode": "$.quietMode",
+            "start": "$.quietStart",
+            "tz": "$.timezone"
+          }
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "the stored rows are the incomplete_step category",
+          "expected": {
+            "kind": "capture_equals",
+            "capture_name": "cat",
+            "value": "incomplete_step"
+          }
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "incomplete_step push reads back off",
+          "expected": {
+            "kind": "capture_equals",
+            "capture_name": "push",
+            "value": "false"
+          }
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "incomplete_step email reads back off",
+          "expected": {
+            "kind": "capture_equals",
+            "capture_name": "email",
+            "value": "false"
+          }
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "incomplete_step in_app reads back off",
+          "expected": {
+            "kind": "capture_equals",
+            "capture_name": "inapp",
+            "value": "false"
+          }
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "notifications stay enabled",
+          "expected": {
+            "kind": "capture_equals",
+            "capture_name": "enabled",
+            "value": "true"
+          }
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "quiet mode kept its value",
+          "expected": {
+            "kind": "capture_equals",
+            "capture_name": "mode",
+            "value": "custom"
+          }
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "quiet start kept its value",
+          "expected": {
+            "kind": "capture_equals",
+            "capture_name": "start",
+            "value": "21:30"
+          }
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "timezone kept its value",
+          "expected": {
+            "kind": "capture_equals",
+            "capture_name": "tz",
+            "value": "Asia/Ho_Chi_Minh"
+          }
+        }
+      ]
+    }
+  ]
+}

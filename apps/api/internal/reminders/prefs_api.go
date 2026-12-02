@@ -219,11 +219,15 @@ type PrefsStore interface {
 type PrefsHandler struct {
 	Store PrefsStore // nil means no database: answer 503
 	Log   *slog.Logger
+	// AfterSave, when set, runs after a successful save, outside the request
+	// path and best effort: Postgres is authoritative, so a failure there never
+	// changes the response.
+	AfterSave func(ctx context.Context, userID string)
 }
 
 // RegisterPrefs mounts the preference routes on r, the /api sub-router.
-func RegisterPrefs(r chi.Router, d *app.Deps) {
-	h := &PrefsHandler{Log: d.Logger}
+func RegisterPrefs(r chi.Router, d *app.Deps, afterSave func(ctx context.Context, userID string)) {
+	h := &PrefsHandler{Log: d.Logger, AfterSave: afterSave}
 	if d.DB != nil {
 		h.Store = PgPrefsStore{DB: d.DB}
 	}
@@ -274,6 +278,9 @@ func (h *PrefsHandler) put(w http.ResponseWriter, r *http.Request) {
 	if err != nil {
 		h.fail(w, r, err)
 		return
+	}
+	if h.AfterSave != nil {
+		go h.AfterSave(context.WithoutCancel(r.Context()), u.ID.String())
 	}
 	prefsJSON(w, http.StatusOK, p)
 }

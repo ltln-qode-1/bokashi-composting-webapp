@@ -423,7 +423,7 @@ def extract_frames_and_sheets(board: str, mp4: Path, is_full: bool) -> dict:
         img = Image.open(tile_map[f_idx]).convert("RGB")
         arr = np.asarray(img, dtype=np.int16)
         diff = np.abs(arr - BG_RGB).max(axis=2)
-        ys, xs = np.where(diff > 8)
+        ys, xs = np.nonzero(diff > 8)
         if len(xs) > 0:
             scale_x = 1920.0 / arr.shape[1]
             scale_y = 1080.0 / arr.shape[0]

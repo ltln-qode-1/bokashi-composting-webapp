@@ -80,7 +80,7 @@ func seedContent(ctx context.Context, pool *pgxpool.Pool) (map[string]string, er
 		{reviewTut, "draft", "QA review-only tutorial " + n},
 		{editTut, "draft", "QA edit-only tutorial " + n},
 		{recsEditTut, "draft", "QA recommendation-fields edit tutorial " + n},
-		{recsPubTut, "draft", "QA recommendation-fields publish tutorial " + n},
+		{recsPubTut, "in_review", "QA recommendation-fields publish tutorial " + n},
 	} {
 		published := "NULL"
 		if t.status == "published" {

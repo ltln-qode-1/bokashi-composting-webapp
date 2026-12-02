@@ -65,6 +65,7 @@ func NewRouter(d *app.Deps) http.Handler {
 		recommendations.Register(api, d)
 		reminders.Register(api, d)
 		reminders.RegisterRules(api, d)
+		reminders.RegisterPrefs(api, d)
 		streakclose.Register(api, d)
 		gamification.RegisterAdmin(api, d)
 		tutorials.Register(api, d)

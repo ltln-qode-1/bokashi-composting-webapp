@@ -324,6 +324,92 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/me/notification-preferences": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Notification preferences of the signed-in user
+         * @description Returns the caller's own preferences only; a learner with no stored
+         *     rows gets the defaults (notifications on, UTC, no quiet hours, no rows).
+         */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["NotificationPreferences"];
+                    };
+                };
+                401: components["responses"]["Unauthorized"];
+            };
+        };
+        /**
+         * Update notification preferences
+         * @description Absent fields keep their stored value and each preferences row is an
+         *     upsert. One transaction per call, which also writes one audit_log row.
+         *     Turning every channel of a category off cancels only that category's
+         *     pending reminders with cancel_reason category_silenced. Setting
+         *     notificationsEnabled to false cancels all of the caller's pending
+         *     reminders with cancel_reason user_opted_out. Returns the resulting state.
+         */
+        put: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["NotificationPreferencesUpdate"];
+                };
+            };
+            responses: {
+                /** @description Resulting preferences */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["NotificationPreferences"];
+                    };
+                };
+                /** @description error is one of invalid_category, invalid_channel,
+                 *     duplicate_preference_row, invalid_timezone, quiet_hours_empty_window,
+                 *     invalid_quiet_mode, category_not_settable_here (promotional) or
+                 *     invalid_request (malformed body). */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                401: components["responses"]["Unauthorized"];
+            };
+        };
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/me/objections": {
         parameters: {
             query?: never;
@@ -3604,6 +3690,36 @@ export interface components {
                 /** Format: date-time */
                 updatedAt: string;
             }[];
+        };
+        NotificationPreferenceRow: {
+            /** @enum {string} */
+            category: "incomplete_step" | "inactivity";
+            /** @enum {string} */
+            channel: "push" | "email" | "in_app";
+            enabled: boolean;
+        };
+        NotificationPreferences: {
+            notificationsEnabled: boolean;
+            /** @description IANA zone name */
+            timezone: string;
+            /** @enum {string} */
+            quietMode: "off" | "custom";
+            /** @description HH:MM local time */
+            quietStart: string | null;
+            /** @description HH:MM local time */
+            quietEnd: string | null;
+            preferences: components["schemas"]["NotificationPreferenceRow"][];
+        };
+        NotificationPreferencesUpdate: {
+            notificationsEnabled?: boolean;
+            timezone?: string;
+            /** @enum {string} */
+            quietMode?: "off" | "custom";
+            /** @description HH:MM, required with quietMode custom */
+            quietStart?: string;
+            /** @description HH:MM, required with quietMode custom; must differ from quietStart */
+            quietEnd?: string;
+            preferences?: components["schemas"]["NotificationPreferenceRow"][];
         };
         /** @description Give exactly one of acceptAll, rejectAll or decisions. */
         ConsentUpdate: {

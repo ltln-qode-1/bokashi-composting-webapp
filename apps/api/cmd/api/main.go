@@ -37,6 +37,7 @@ import (
 	"github.com/ltln/bokashi-composting-webapp/apps/api/internal/contentjobs"
 	"github.com/ltln/bokashi-composting-webapp/apps/api/internal/contentpublish"
 	apihttp "github.com/ltln/bokashi-composting-webapp/apps/api/internal/http"
+	"github.com/ltln/bokashi-composting-webapp/apps/api/internal/recproject"
 	"github.com/ltln/bokashi-composting-webapp/apps/api/internal/ruleworker"
 	"github.com/ltln/bokashi-composting-webapp/apps/api/internal/rolluphealth"
 	"github.com/ltln/bokashi-composting-webapp/apps/api/internal/store"
@@ -108,6 +109,7 @@ func serve(ctx context.Context, cfg config.Config, log *slog.Logger) error {
 			Pool: pool, Log: log, Interval: cfg.PartitionInterval,
 			Ahead: cfg.PartitionAheadMonths, RetentionMonths: cfg.EventRetentionMonths,
 		}).Run(ctx)
+		go (&recproject.Job{Pool: pool, Log: log}).Run(ctx)
 		go (&audit.PartitionJob{Pool: pool, Log: log}).Run(ctx)
 		go (&funnelrollup.Job{
 			Pool: pool, Log: log, Definitions: funnelrollup.DefaultDefinitions(),

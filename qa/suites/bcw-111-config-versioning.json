@@ -1,0 +1,83 @@
+{
+  "_about": "Epic BCW-111 (config versioning): the versions library (apps/api/internal/configver) has no HTTP routes of its own; its only public surface is the client bundle GET /api/config/bundle, which judges the client version before touching any stored version. A live bundle needs a config_versions row QA_SEED_CMD does not seed, so these scenarios cover the refusals that are deterministic.",
+  "schema_version": "1.1.0",
+  "run_id": "bcw-111-config-versioning",
+  "config": {
+    "base_url": "http://localhost:3000",
+    "parallelism": 1,
+    "video": "fail",
+    "default_timeout_ms": 15000
+  },
+  "namespace": {
+    "run_id": "bcw-111-config-versioning",
+    "email": "qa+bcw-111-config-versioning@example.com",
+    "tag": "QA RUN bcw-111-config-versioning"
+  },
+  "scenarios": [
+    {
+      "name": "A four-part X-Client-Version header is refused",
+      "tags": [
+        "config-versioning",
+        "api"
+      ],
+      "session": false,
+      "steps": [
+        {
+          "kind": "action",
+          "op": "api",
+          "intent": "fetch the bundle with a four-part X-Client-Version header",
+          "method": "GET",
+          "api_path": "/api/config/bundle?clientVersion=1.0.0",
+          "status": 400,
+          "capture": {
+            "err": "$.error"
+          },
+          "headers": {
+            "X-Client-Version": "1.2.3.4"
+          }
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "the refusal says a client version is required",
+          "expected": {
+            "kind": "capture_equals",
+            "capture_name": "err",
+            "value": "client_version_required"
+          }
+        }
+      ]
+    },
+    {
+      "name": "A negative clientVersion is refused",
+      "tags": [
+        "config-versioning",
+        "api"
+      ],
+      "session": false,
+      "steps": [
+        {
+          "kind": "action",
+          "op": "api",
+          "intent": "fetch the bundle with a negative clientVersion",
+          "method": "GET",
+          "api_path": "/api/config/bundle?clientVersion=-1.0.0",
+          "status": 400,
+          "capture": {
+            "err": "$.error"
+          }
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "the refusal says a client version is required",
+          "expected": {
+            "kind": "capture_equals",
+            "capture_name": "err",
+            "value": "client_version_required"
+          }
+        }
+      ]
+    }
+  ]
+}

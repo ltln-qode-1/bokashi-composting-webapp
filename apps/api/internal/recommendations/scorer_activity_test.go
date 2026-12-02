@@ -18,7 +18,7 @@ func activityInput(now time.Time) ScoreInput {
 	}
 }
 
-func ids(items []Item) []string {
+func contentIDs(items []Item) []string {
 	out := make([]string, len(items))
 	for i, it := range items {
 		out[i] = it.ContentID
@@ -39,7 +39,7 @@ func TestScoreOrdersByLearnerActivity(t *testing.T) {
 
 	got1, got2 := Score(one), Score(two)
 	if len(got1) == 0 || len(got2) == 0 {
-		t.Fatalf("empty slates: %v %v", ids(got1), ids(got2))
+		t.Fatalf("empty slates: %v %v", contentIDs(got1), contentIDs(got2))
 	}
 	if got1[0].ContentID != "tutA" || got1[0].ReasonCode != ReasonContinueTutorial {
 		t.Errorf("user 1 first item %+v", got1[0])
@@ -47,7 +47,7 @@ func TestScoreOrdersByLearnerActivity(t *testing.T) {
 	if got2[0].ContentID != "tutB" || got2[0].ReasonCode != ReasonContinueTutorial {
 		t.Errorf("user 2 first item %+v", got2[0])
 	}
-	if a, b := ids(got1), ids(got2); len(a) == len(b) && a[0] == b[0] {
+	if a, b := contentIDs(got1), contentIDs(got2); len(a) == len(b) && a[0] == b[0] {
 		t.Errorf("both users got the same order: %v", a)
 	}
 }
@@ -76,7 +76,7 @@ func TestScoreExcludesCompletedTutorialOnColdStart(t *testing.T) {
 	in.CompletedTutorials["tutC"] = true
 	got := Score(in)
 	if len(got) != 2 {
-		t.Fatalf("got %v", ids(got))
+		t.Fatalf("got %v", contentIDs(got))
 	}
 	for _, it := range got {
 		if it.ContentID == "tutC" {
@@ -89,9 +89,9 @@ func TestScoreIsDeterministic(t *testing.T) {
 	now := time.Date(2026, 12, 2, 12, 0, 0, 0, time.UTC)
 	in := activityInput(now)
 	in.Events = []Event{{TutorialID: "tutA", StepID: "a1", At: now.Add(-time.Hour)}}
-	first := ids(Score(in))
+	first := contentIDs(Score(in))
 	for i := 0; i < 20; i++ {
-		got := ids(Score(in))
+		got := contentIDs(Score(in))
 		for j := range first {
 			if got[j] != first[j] {
 				t.Fatalf("run %d: %v vs %v", i, got, first)
